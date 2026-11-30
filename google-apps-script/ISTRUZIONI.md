@@ -68,7 +68,7 @@ La chiave **non** va nel codice (il repo è pubblico): si salva nelle proprietà
 1. A sinistra ⚙️ **Impostazioni progetto**
 2. In fondo: **Proprietà script → Aggiungi proprietà script**
    - Proprietà: `CHIAVE_STAFF`
-   - Valore: la **password dell'app** (es. `PadaniaTuning00!`)
+   - Valore: la **password dell'app** (quella che usa lo staff per entrare: non scriverla mai in questo file)
 3. **Salva proprietà script**
 
 > Se un giorno cambi la password dell'app, cambiala anche qui.
