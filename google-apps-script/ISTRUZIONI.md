@@ -91,3 +91,31 @@ Poi nell'app: **Strumenti → Scarica / aggiorna iscritti dal sito**.
 - L'aggiornamento tra telefoni arriva in pochi secondi (l'app controlla ogni 2,5 s con una verifica leggerissima)
 
 ⚠️ Non modificare a mano la colonna nascosta "Dati" della scheda Check-in.
+
+---
+
+# Cassa e ricevute 💰
+
+Nell'app, chi sceglie la postazione **Cassa** vede la coda di chi è passato all'ingresso, incassa (contanti / POS) e la ricevuta parte da sola per mail in PDF.
+Lo script numera le ricevute (numero unico per tutte le casse) e le registra nella nuova scheda **Ricevute** del Foglio, creata da sola.
+
+## 1. Dati della ricevuta
+In cima a `Codice.gs` compila `RICEVUTA`: intestazione, P.IVA / C.F., indirizzo e dicitura.
+⚠️ **Falli controllare al commercialista**: la ricevuta per mail è un documento di cortesia e non sostituisce scontrino o documento fiscale, se servono.
+
+## 2. Aggiorna e ripubblica
+Incolla il nuovo `Codice.gs` → 💾 Salva → **Esegui il deployment → Gestisci deployment → ✏️ → Nuova versione → Esegui il deployment**.
+
+## 3. Prova
+Funzione **provaRicevuta** → ▶ Esegui: ti arriva una ricevuta di prova in PDF. Il numero progressivo non viene toccato.
+La prima volta Google chiede di nuovo i permessi: accetta.
+
+## 4. Listino
+Nell'app: **Strumenti → Listino cassa** (password admin). Imposti le voci e i prezzi: valgono per tutte le casse.
+"Per veicolo" vuol dire che il prezzo si moltiplica per i veicoli iscritti ed è già precompilato in cassa.
+
+### Da sapere
+- **Limite mail**: un Gmail normale manda circa **100 mail al giorno in tutto**, e lo stesso limite vale anche per le conferme d'iscrizione. Con tante persone in un giorno solo, le ricevute oltre il limite restano senza mail: in cassa si vede "✉️ errore" e si può stampare o reinviare il giorno dopo. Per eventi grandi conviene un account Google Workspace, che ne manda 1500.
+- Senza rete l'incasso viene salvato lo stesso: la ricevuta resta "in coda" e parte appena torna la connessione.
+- Per azzerare la numerazione delle ricevute (nuovo anno o nuovo evento) cancella la proprietà script `RICEVUTA_N`.
+- Annullare un pagamento richiede la password admin. Nella scheda Ricevute la riga diventa grigia con scritto "ANNULLATA".

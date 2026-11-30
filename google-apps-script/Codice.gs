@@ -22,6 +22,17 @@ var EVENTO = {
   orarioSerata: ''            // lascia '' se non c'è la serata: non viene scritta
 };
 
+// Dati stampati sulla RICEVUTA della cassa (app check-in, postazione Cassa).
+// ⚠️ Fai controllare intestazione e dicitura al commercialista prima dell'evento.
+var RICEVUTA = {
+  intestazione: 'PADANIA TUNING',                       // ragione sociale / nome associazione
+  piva: '',                                              // es. 'P.IVA 01234567890' oppure 'C.F. 90012345678'
+  indirizzo: '',                                         // sede legale
+  dicitura: 'Ricevuta di pagamento – documento non fiscale',
+  prefisso: ''                                           // es. '2026/' → numeri tipo 2026/0001 (vuoto = 0001)
+};
+var NOME_FOGLIO_RICEVUTE = 'Ricevute';
+
 // Mail di conferma in versione natalizia 🎄 (metti false dopo le feste: torna quella classica)
 var NATALE = true;
 
@@ -344,7 +355,8 @@ function autorizza() {
  * ========================================================= */
 var NOME_FOGLIO_CHECKIN = 'Check-in';
 var COLONNE_CHECKIN = ['Chiave', 'Nome', 'Stato', 'Primo ingresso', 'Fatto entrare da', 'Ultima uscita', 'Uscita registrata da',
-  'Veicolo', 'Note', 'Storico', 'Ultima modifica da', 'Aggiornato', 'Dati (non modificare)'];
+  'Veicolo', 'Note', 'Storico', 'Pagato', 'Importo', 'Metodo', 'N. ricevuta', 'Braccialetto', 'Cassiere',
+  'Ultima modifica da', 'Aggiornato', 'Dati (non modificare)'];
 var COL_DATI = COLONNE_CHECKIN.length;   // ultima colonna
 
 function api(d) {
@@ -379,11 +391,19 @@ function api(d) {
       var cambiato = false;
       ops.forEach(function (op) {
         if (!op || !op.k || !op.r) return;
-        var vecchio = recs[op.k];
-        if (vecchio && (vecchio.u || 0) >= (op.r.u || 0)) return;   // vince la modifica più recente
-        recs[op.k] = op.r;
+        var vecchio = recs[op.k], nuovo = op.r;
+        // vince la modifica più recente, ma il pagamento (p) si tiene sempre il più recente:
+        // così se porta e cassa scrivono insieme nessuno cancella il lavoro dell'altro
+        if (vecchio && (vecchio.u || 0) >= (nuovo.u || 0)) {
+          if ((nuovo.pu || 0) <= (vecchio.pu || 0)) return;
+          vecchio.p = nuovo.p; vecchio.pu = nuovo.pu; vecchio.px = nuovo.px;
+          nuovo = vecchio;
+        } else if (vecchio && (vecchio.pu || 0) > (nuovo.pu || 0)) {
+          nuovo.p = vecchio.p; nuovo.pu = vecchio.pu; nuovo.px = vecchio.px;
+        }
+        recs[op.k] = nuovo;
         cambiato = true;
-        var nuova = rigaCheckin(op.k, op.name, op.r);
+        var nuova = rigaCheckin(op.k, op.name, nuovo);
         if (riga[op.k]) sh.getRange(riga[op.k], 1, 1, nuova.length).setValues([nuova]);
         else { sh.appendRow(nuova); riga[op.k] = sh.getLastRow(); }
       });
@@ -394,7 +414,141 @@ function api(d) {
     }
   }
 
+  // listino della cassa, uguale per tutti i telefoni
+  if (d.action === 'config') {
+    var props = PropertiesService.getScriptProperties();
+    if (d.set) props.setProperty('CONFIG_CASSA', JSON.stringify(d.set));
+    var cfg = null;
+    try { cfg = JSON.parse(props.getProperty('CONFIG_CASSA') || 'null'); } catch (err) {}
+    return json({ ok: true, cassa: cfg, ricevuta: { intestazione: RICEVUTA.intestazione, piva: RICEVUTA.piva, indirizzo: RICEVUTA.indirizzo, dicitura: RICEVUTA.dicitura, evento: EVENTO.nome + ' · ' + EVENTO.data } });
+  }
+
+  if (d.action === 'receipt') return json(registraRicevuta(d.job || {}));
+
+  if (d.action === 'receiptVoid') {
+    var lk = LockService.getScriptLock();
+    lk.waitLock(20000);
+    try {
+      var shv = getFoglioRicevute(), vals = shv.getDataRange().getValues();
+      for (var j = 1; j < vals.length; j++) {
+        if (String(vals[j][0]) === String(d.id)) { shv.getRange(j + 1, 13).setValue('ANNULLATA ' + Utilities.formatDate(new Date(), 'Europe/Rome', 'HH:mm') + (d.by ? ' (' + d.by + ')' : '')); shv.getRange(j + 1, 1, 1, 13).setFontColor('#999999'); }
+      }
+      return json({ ok: true });
+    } finally { lk.releaseLock(); }
+  }
+
   return json({ ok: false, error: 'Azione sconosciuta' });
+}
+
+
+/* =========================================================
+ *  RICEVUTE DELLA CASSA
+ *  Numero progressivo unico per tutte le casse, registro nella
+ *  scheda "Ricevute" e mail all'iscritto con la ricevuta in PDF.
+ *  Se la stessa ricevuta arriva due volte (rete ballerina)
+ *  non crea doppioni: restituisce lo stesso numero.
+ * ========================================================= */
+var COLONNE_RICEVUTE = ['ID', 'N. ricevuta', 'Data', 'Nome', 'Veicolo / info', 'Dettaglio', 'Totale €', 'Metodo',
+  'Braccialetto', 'Cassiere', 'Email', 'Mail inviata', 'Stato'];
+
+function getFoglioRicevute() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(NOME_FOGLIO_RICEVUTE) || ss.insertSheet(NOME_FOGLIO_RICEVUTE);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, COLONNE_RICEVUTE.length).setValues([COLONNE_RICEVUTE])
+      .setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+    sh.hideColumns(1);
+  }
+  return sh;
+}
+
+function registraRicevuta(j) {
+  if (!j.id) return { ok: false, error: 'Ricevuta senza ID' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var sh, riga = 0, n = '', giaInviata = false;
+  try {
+    sh = getFoglioRicevute();
+    var vals = sh.getDataRange().getValues();
+    for (var i = 1; i < vals.length; i++) {
+      if (String(vals[i][0]) === String(j.id)) { riga = i + 1; n = String(vals[i][1]); giaInviata = !!vals[i][11]; break; }
+    }
+    if (!riga) {
+      var props = PropertiesService.getScriptProperties();
+      var num = (parseInt(props.getProperty('RICEVUTA_N') || '0', 10) || 0) + 1;
+      props.setProperty('RICEVUTA_N', String(num));
+      n = RICEVUTA.prefisso + ('000' + num).slice(-4);
+      var det = (j.it || []).map(function (x) { return x[0] + ' x' + x[1]; }).join(', ');
+      sh.appendRow(["'" + j.id, "'" + n, new Date(j.ts || Date.now()), j.name || '', j.sub || '', det, Number(j.tot) || 0,
+        j.m === 'c' ? 'Contanti' : 'POS', j.b ? "'" + j.b : '', j.op || '', j.email || '', '', 'Pagata']);
+      riga = sh.getLastRow();
+    } else if (j.email && j.resend) {
+      sh.getRange(riga, 11).setValue(j.email);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  // mail fuori dal lock: se è lenta non blocca le altre casse
+  if (!j.email || (giaInviata && !j.resend)) return { ok: true, n: n, sent: giaInviata };
+  try {
+    var pdf = pdfRicevuta(j, n);
+    MailApp.sendEmail({
+      to: j.email,
+      subject: '🧾 Ricevuta N. ' + n + ' — ' + EVENTO.nome,
+      htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#222">' +
+        '<p>Ciao ' + esc(String(j.name || '').split(' ')[0]) + ',</p>' +
+        '<p>grazie per essere passato alla cassa di <b>' + esc(EVENTO.nome) + '</b>! In allegato trovi la ricevuta del pagamento.</p>' +
+        '<p style="font-size:22px;font-weight:bold;margin:18px 0">' + euro(j.tot) + ' · ' + (j.m === 'c' ? 'Contanti' : 'POS') + '</p>' +
+        '<p style="color:#777;font-size:12px">' + esc(RICEVUTA.dicitura) + '</p></div>',
+      attachments: [pdf],
+      name: NOME_MITTENTE,
+      replyTo: EMAIL_STAFF
+    });
+    sh.getRange(riga, 12).setValue(new Date());
+    return { ok: true, n: n, sent: true };
+  } catch (err) {
+    return { ok: true, n: n, sent: false, mailError: String(err.message || err).slice(0, 120) };
+  }
+}
+
+function euro(v) {
+  return '€ ' + (Number(v) || 0).toFixed(2).replace('.', ',');
+}
+
+function pdfRicevuta(j, n) {
+  var d = new Date(j.ts || Date.now());
+  var righe = (j.it || []).map(function (x) {
+    return '<tr><td>' + esc(x[0]) + ' × ' + x[1] + '</td><td style="text-align:right">' + euro(x[1] * x[2]) + '</td></tr>';
+  }).join('');
+  var html = '<html><head><meta charset="utf-8"><style>' +
+    'body{font-family:Arial,sans-serif;font-size:12px;color:#111;margin:30px 40px}' +
+    'h1{font-size:22px;letter-spacing:2px;margin:0}' +
+    '.s{color:#555;font-size:11px}table{width:100%;border-collapse:collapse;margin-top:14px}' +
+    'td{padding:8px 0;border-bottom:1px solid #ddd}.tot td{font-size:16px;font-weight:bold;border-bottom:0;padding-top:12px}' +
+    '.box{border:1px solid #111;padding:12px 16px;margin-top:18px}' +
+    '</style></head><body>' +
+    '<h1>' + esc(RICEVUTA.intestazione) + '</h1>' +
+    (RICEVUTA.indirizzo ? '<div class="s">' + esc(RICEVUTA.indirizzo) + '</div>' : '') +
+    (RICEVUTA.piva ? '<div class="s">' + esc(RICEVUTA.piva) + '</div>' : '') +
+    '<div class="box"><b>RICEVUTA N. ' + esc(n) + '</b><br>' +
+    'Data: ' + Utilities.formatDate(d, 'Europe/Rome', 'dd/MM/yyyy HH:mm') + '<br>' +
+    'Intestata a: ' + esc(j.name) + (j.sub ? '<br><span class="s">' + esc(j.sub) + '</span>' : '') +
+    (j.b ? '<br>Braccialetto: ' + esc(j.b) : '') + '</div>' +
+    '<table>' + righe + '<tr class="tot"><td>TOTALE</td><td style="text-align:right">' + euro(j.tot) + '</td></tr></table>' +
+    '<p>Pagamento: <b>' + (j.m === 'c' ? 'Contanti' : 'POS') + '</b> · Cassiere: ' + esc(j.op || '') + '</p>' +
+    '<p class="s">' + esc(EVENTO.nome) + ' · ' + esc(EVENTO.data) + ' · ' + esc(EVENTO.luogo) + '</p>' +
+    '<p class="s" style="margin-top:30px">' + esc(RICEVUTA.dicitura) + '</p>' +
+    '</body></html>';
+  return Utilities.newBlob(html, 'text/html', 'ricevuta.html').getAs('application/pdf').setName('Ricevuta_' + String(n).replace(/\W+/g, '-') + '.pdf');
+}
+
+// Prova dall'editor: genera una ricevuta finta e la manda a te (non tocca il numero progressivo)
+function provaRicevuta() {
+  var j = { name: 'Mario Rossi', sub: 'BMW M3 E46 · AB123CD', it: [['Ingresso veicolo', 1, 10], ['Accompagnatore', 2, 5]], tot: 20, m: 'p', op: 'Ale', b: '0042', ts: Date.now() };
+  MailApp.sendEmail({ to: Session.getActiveUser().getEmail(), subject: 'Prova ricevuta', body: 'PDF in allegato', attachments: [pdfRicevuta(j, 'PROVA')] });
+  Logger.log('Ricevuta di prova inviata. Mail rimanenti oggi: ' + MailApp.getRemainingDailyQuota());
 }
 
 /* numero di revisione: cambia a ogni modifica dei check-in */
@@ -429,7 +583,10 @@ function rigaCheckin(k, nome, r) {
     k, nome || '', stato,
     r.t ? new Date(r.t) : '', r.t && primoIn ? chi(primoIn) : '',
     r.o ? new Date(r.o) : '', r.o && ultimoOut ? chi(ultimoOut) : '',
-    r.v || '', r.n || '', storico, r.d || '',
+    r.v || '', r.n || '', storico,
+    r.p ? 'SI' : '', r.p ? Number(r.p.tot) || 0 : '', r.p ? (r.p.m === 'c' ? 'Contanti' : 'POS') : '',
+    r.p ? (r.p.rn || '') : '', r.p ? (r.p.b || '') : '', r.p ? (r.p.op || '') : '',
+    r.d || '',
     new Date(r.u || Date.now()), JSON.stringify(r)
   ];
 }
