@@ -7,7 +7,7 @@
 //  Azione "void": segna una ricevuta come ANNULLATA.
 //
 //  Segreti (Edge Functions → Secrets):
-//   RESEND_API_KEY  (obbligatorio)  chiave API di Resend
+//   RESEND_API_KEY  (obbligatorio)  chiave API di Resend (va bene anche il nome RESEND_API_KEY_app_cassa)
 //   MAIL_FROM       (facoltativo)   es. 'Padania Tuning <ricevute@padaniatuning.it>'
 //                                   senza dominio verificato resta 'onboarding@resend.dev'
 //                                   e Resend manda SOLO alla mail del proprio account
@@ -120,7 +120,7 @@ Deno.serve(async req => {
   if (rec.mail_inviata && !j.resend) return out({ ok: true, n, sent: true });
 
   // 2. PDF + 3. mail
-  const key = Deno.env.get('RESEND_API_KEY');
+  const key = Deno.env.get('RESEND_API_KEY') || Deno.env.get('RESEND_API_KEY_app_cassa');
   if (!key) return out({ ok: true, n, sent: false, mailError: 'Manca RESEND_API_KEY nei segreti di Supabase' });
   try {
     const pdf = await creaPdf(j, n, R);
