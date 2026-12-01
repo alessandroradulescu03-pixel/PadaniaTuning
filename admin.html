@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Admin iscrizioni — Padania Tuning</title>
-<link rel="icon" href="assets/img/logo.jpg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -739,13 +741,13 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     var carList = v.slice(0, 3).map(function (x) {
       var p = pilota(x, r);
       return '<div class="car">' + plate(x.targa) + '<span>' + esc([x.marca, x.modello].filter(Boolean).join(' ')) +
-        (p.iscritto ? '' : '<em class="drv"> · 🧑 ' + esc(nomePilota(p)) + '</em>') + '</span></div>';
+        (p.iscritto ? '' : '<em class="drv"> · guida ' + esc(nomePilota(p)) + '</em>') + '</span></div>';
     }).join('') + (v.length > 3 ? '<div class="car"><span style="color:var(--muted)">+ altre ' + (v.length - 3) + '</span></div>' : '');
     return '<div class="row' + (picked.has(r.id) ? ' sel' : '') + '" data-id="' + r.id + '" data-s="' + esc(r.stato) + '">' +
       '<input type="checkbox" class="ck" data-ck="' + r.id + '"' + (picked.has(r.id) ? ' checked' : '') + ' aria-label="Spunta">' +
       '<div class="thumb"' + (first ? ' data-foto="' + esc(first.foto) + '"' : '') + '>' + (v.length > 1 ? '<b>×' + v.length + '</b>' : '') + '</div>' +
       '<div class="who"><b>' + esc(fullName(r)) + '</b><small>' +
-        (altriPiloti(r).length ? '👥 iscrive anche ' + altriPiloti(r).length + (altriPiloti(r).length === 1 ? ' pilota' : ' piloti')
+        (altriPiloti(r).length ? '+ ' + altriPiloti(r).length + (altriPiloti(r).length === 1 ? ' altro pilota' : ' altri piloti')
                                : r.instagram ? '@' + esc(r.instagram) : esc(r.telefono || r.email)) + '</small></div>' +
       '<div class="cars">' + (carList || '<span style="color:var(--muted)">—</span>') + '</div>' +
       '<div class="club">' + esc(r.club || '—') + (r.note_admin ? '<small>📝 ' + esc(r.note_admin.slice(0, 40)) + '</small>' : '') + '</div>' +
@@ -916,7 +918,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
         : '<div class="vphoto none">Nessuna foto</div>';
       var p = pilota(x, r);
       var drv = !piuPiloti ? '' :
-        '<div class="vdrv"><span class="vdrv-ico">🧑</span><span class="vdrv-who"><small>Guida</small><b>' + esc(nomePilota(p) || '—') + '</b>' +
+        '<div class="vdrv"><span class="vdrv-who"><small>Guida</small><b>' + esc(nomePilota(p) || '—') + '</b>' +
           (p.iscritto ? '<em class="me">iscritto</em>' : '') + '</span>' +
           (!p.iscritto && p.telefono
             ? '<a class="mini" href="tel:' + esc(p.telefono.replace(/\s/g, '')) + '" title="Chiama">' + IC.tel + '</a>' +
@@ -949,7 +951,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
       '<div class="d-sec">Contatti</div><div class="contacts">' + contacts + '</div>' +
       (piuPiloti ? '<div class="d-sec">Piloti · chi guida cosa</div><div class="vcard">' + v.map(function (x) {
           var p = pilota(x, r);
-          return '<div class="vdrv"><span class="vdrv-ico">🧑</span><span class="vdrv-who"><b>' + esc(nomePilota(p) || '—') + '</b>' +
+          return '<div class="vdrv"><span class="vdrv-who"><b>' + esc(nomePilota(p) || '—') + '</b>' +
             (p.iscritto ? '<em class="me">iscritto</em>' : '') +
             '<small style="text-transform:none;letter-spacing:0;font-size:12.5px">' + esc([x.marca, x.modello].filter(Boolean).join(' ')) + (x.targa ? ' · ' + esc(String(x.targa).toUpperCase()) : '') +
             (!p.iscritto && p.telefono ? ' · ' + esc(p.telefono) : '') + '</small></span>' +
