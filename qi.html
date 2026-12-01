@@ -388,7 +388,7 @@
 }
 .photo.has-file .photo-thumb { font-size: 0; }
 .photo-text b { display: block; font-size: 15px; font-weight: 600; }
-.photo-text span { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+.photo-text span { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
 .photo.has-file { border-style: solid; border-color: rgba(220, 220, 228, 0.5); }
 .photo.has-file .photo-text span { color: var(--pink); }
 .photo.field-invalid { border-color: var(--error); }
@@ -755,7 +755,8 @@
     }
   });
 
-  function numVeicoli() { return perAltri() ? parseInt(form.querySelector('[name="numero_veicoli"]:checked').value, 10) : 1; }
+  // un'auto per ogni persona: tu + le persone aggiunte nel passo 1 (massimo 6)
+  function numVeicoli() { return perAltri() ? Math.min(MAX_VEICOLI, 1 + nAltri) : 1; }
 
   function mostraVeicoli() {
     var val = numVeicoli();
@@ -800,8 +801,9 @@
     altriList.querySelectorAll('.rm').forEach(function (b) { b.style.display = +b.getAttribute('data-p') === nAltri ? '' : 'none'; });
     document.getElementById('add-pilota').hidden = nAltri >= MAX_ALTRI;
     // garage: senza casella si candida 1 sola auto, la propria
-    document.getElementById('count').hidden = !on;
-    document.getElementById('garage-intro').textContent = on ? 'Quante auto vuoi candidare? Per ognuna scegli chi la guida.' : 'Con che auto vieni?';
+    document.getElementById('garage-intro').textContent = on
+      ? 'Un\'auto per ogni pilota (' + numVeicoli() + ' in tutto): per ognuna indica chi la guida.'
+      : 'Con che auto vieni?';
     form.querySelectorAll('.guida').forEach(function (g) { g.hidden = !on; });
     mostraVeicoli();
   }
@@ -849,9 +851,10 @@
       var prima = s.value;
       s.innerHTML = '<option value="">Scegli chi guida</option>' + l.map(function (x, k) {
         var n = (x.nome + ' ' + x.cognome).trim() || 'Pilota ' + (k + 1);
-        return '<option value="' + k + '">' + (k === 0 ? 'Io · ' : '') + n.replace(/</g, '&lt;') + '</option>';
+        return '<option value="' + k + '">' + n.replace(/</g, '&lt;') + '</option>';
       }).join('');
-      s.value = prima !== '' && +prima < l.length ? prima : '';
+      // auto 1 → chi si iscrive, auto 2 → pilota 2, … (si può cambiare)
+      s.value = prima !== '' && +prima < l.length ? prima : (i - 1 < l.length ? String(i - 1) : '');
     }
   }
   aggiornaAltri();
