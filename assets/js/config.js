@@ -5,6 +5,11 @@
    ========================================================= */
 window.PT_CONFIG = {
 
+    // Database Supabase (stesso progetto dell'app check-in): le iscrizioni del form
+    // finiscono anche qui e si gestiscono da admin.html. Chiave PUBBLICA: può stare nel codice.
+    SUPABASE_URL: 'https://hsopppqfqetojkkglyns.supabase.co',
+    SUPABASE_KEY: 'sb_publishable_v47ryZ33cUmqPqQM1sPu-Q_ry4hZvLO',
+
     // Indirizzo dello script Google che salva le iscrizioni e manda le mail.
     // Lo ottieni seguendo il file google-apps-script/ISTRUZIONI.md
     SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbweHwQuH_P4cblhQDbDnI6Ri86qSEqwWyMSCgTRZJ3yFjr5KV_0Q8NpHRUUOVoqZTrjug/exec',

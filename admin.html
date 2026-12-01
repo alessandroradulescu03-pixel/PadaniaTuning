@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin iscrizioni — Padania Tuning</title>
+<link rel="icon" href="assets/img/logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+/* =========================================================
+   PADANIA TUNING — ADMIN ISCRIZIONI
+   ========================================================= */
+:root {
+  --bg: #0a0a0a;
+  --panel: #141216;
+  --panel-2: #1b181e;
+  --panel-3: #231f27;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-2: rgba(255, 255, 255, 0.16);
+  --text: #f4f2f5;
+  --soft: #d6d0da;
+  --muted: #9a94a0;
+  --silver: #d9d9de;
+  --chrome: linear-gradient(180deg, #ffffff 0%, #e4e4e8 38%, #8d8d96 52%, #d6d6dc 64%, #f6f6f8 100%);
+  --chrome-btn: linear-gradient(180deg, #ffffff 0%, #e6e6ea 45%, #b9b9c1 55%, #ececf0 100%);
+  --ok: #35e06f;
+  --ok-soft: rgba(53, 224, 111, 0.13);
+  --no: #ff5a5a;
+  --no-soft: rgba(255, 90, 90, 0.13);
+  --wait: #f5c542;
+  --wait-soft: rgba(245, 197, 66, 0.13);
+  --plate: #f5f5f2;
+  --eu: #003399;
+  --cond: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --body: 'Barlow', Arial, sans-serif;
+  --r: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--body); font-size: 15px; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+
+/* ---------- LOGIN ---------- */
+.login { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: radial-gradient(1200px 600px at 50% -10%, rgba(220,220,228,.12), transparent 60%), var(--bg); }
+.login-card { width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 30px 26px; text-align: center; box-shadow: 0 30px 60px -20px rgba(220,220,228,.2); }
+.login-card img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid var(--line-2); }
+.login-card h1 { font-family: var(--cond); font-style: italic; font-weight: 900; font-size: 32px; text-transform: uppercase; margin: 14px 0 2px; letter-spacing: .5px; }
+.login-card h1 span { background: var(--chrome); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.login-card p { color: var(--muted); margin: 0 0 22px; font-size: 14px; }
+.login-card input { width: 100%; padding: 14px 16px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line-2); outline: none; font-size: 16px; }
+.login-card input:focus { border-color: var(--silver); }
+.login-err { color: var(--no); font-size: 13px; min-height: 18px; margin: 10px 0 4px; }
+
+.btn-chrome { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px; padding: 13px 20px; background: var(--chrome-btn); color: #0a0a0a; font-family: var(--cond); font-weight: 800; font-size: 17px; text-transform: uppercase; letter-spacing: .6px; width: 100%; }
+.btn-chrome:disabled { opacity: .6; cursor: wait; }
+
+/* ---------- TOPBAR ---------- */
+.top { position: sticky; top: 0; z-index: 20; background: rgba(10,10,10,.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+.top-in { max-width: 1280px; margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: 12px 20px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; margin-right: auto; min-width: 0; }
+.brand img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.brand b { font-family: var(--cond); font-style: italic; font-weight: 900; font-size: 21px; text-transform: uppercase; white-space: nowrap; }
+.brand small { display: block; font-family: var(--cond); font-weight: 700; font-size: 11px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-top: -2px; }
+.live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.live.on i { background: var(--ok); box-shadow: 0 0 0 4px rgba(53,224,111,.15); }
+.ev-select { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 30px 8px 12px; max-width: 300px; font-size: 14px; appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+.icon-btn { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); flex: none; }
+.icon-btn:hover { border-color: var(--line-2); }
+.icon-btn svg { width: 18px; height: 18px; }
+
+main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
+
+/* ---------- CONTATORI ---------- */
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+.stat span { display: block; font-family: var(--cond); font-weight: 700; font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); }
+.stat b { display: block; font-family: var(--cond); font-weight: 900; font-size: 34px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.stat.wait b { color: var(--wait); } .stat.ok b { color: var(--ok); } .stat.no b { color: var(--no); }
+
+/* ---------- TOOLBAR ---------- */
+.tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.tabs { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { border: 0; background: none; padding: 8px 14px; border-radius: 9px; font-family: var(--cond); font-weight: 700; font-size: 15px; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
+.tab em { font-style: normal; font-size: 12px; background: var(--panel-3); color: var(--soft); border-radius: 20px; padding: 1px 7px; font-family: var(--body); font-weight: 600; letter-spacing: 0; }
+.tab.on { background: var(--chrome-btn); color: #0a0a0a; }
+.tab.on em { background: rgba(0,0,0,.14); color: #0a0a0a; }
+.search { flex: 1; min-width: 200px; position: relative; }
+.search input { width: 100%; padding: 10px 14px 10px 38px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); outline: none; }
+.search input:focus { border-color: var(--line-2); }
+.search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--muted); }
+.sort { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+
+/* ---------- ELENCO ---------- */
+.list-head, .row { display: grid; grid-template-columns: 34px 64px minmax(170px, 1.2fr) minmax(200px, 1.6fr) minmax(110px, .7fr) 120px 112px; gap: 14px; align-items: center; }
+.list-head { padding: 0 14px 8px; font-family: var(--cond); font-weight: 700; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.row { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; cursor: pointer; transition: border-color .15s, background .15s; position: relative; }
+.row:hover { border-color: var(--line-2); background: var(--panel-2); }
+.row.sel { border-color: var(--silver); }
+.row::before { content: ''; position: absolute; left: -1px; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--wait); }
+.row[data-s="Selezionato"]::before { background: var(--ok); }
+.row[data-s="Non selezionato"]::before { background: var(--no); }
+
+.ck { width: 20px; height: 20px; accent-color: #d9d9de; cursor: pointer; margin: 0; }
+.thumb { width: 64px; height: 48px; border-radius: 9px; background: var(--panel-3) center/cover no-repeat; border: 1px solid var(--line); position: relative; overflow: hidden; }
+.thumb b { position: absolute; right: 3px; bottom: 3px; font-size: 10px; font-weight: 700; background: rgba(0,0,0,.7); border-radius: 5px; padding: 0 4px; }
+.who b { display: block; font-weight: 700; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.who small { display: block; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cars { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.car { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.car span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.plate { flex: none; display: inline-flex; align-items: stretch; height: 20px; border-radius: 4px; overflow: hidden; background: var(--plate); color: #111; font-family: var(--cond); font-weight: 800; font-size: 13px; letter-spacing: 1px; border: 1px solid #bbb; }
+.plate::before { content: ''; width: 7px; background: var(--eu); }
+.plate i { font-style: normal; padding: 0 6px; display: flex; align-items: center; }
+.club { color: var(--soft); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.club small { display: block; color: var(--muted); font-size: 12px; }
+.date { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.quick { display: flex; gap: 6px; justify-content: flex-end; }
+.qb { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--panel-2); display: grid; place-items: center; color: var(--muted); }
+.qb svg { width: 17px; height: 17px; }
+.qb.ok:hover, .qb.ok.on { background: var(--ok-soft); color: var(--ok); border-color: rgba(53,224,111,.5); }
+.qb.no:hover, .qb.no.on { background: var(--no-soft); color: var(--no); border-color: rgba(255,90,90,.5); }
+
+.badge { display: inline-flex; align-items: center; gap: 5px; font-family: var(--cond); font-weight: 700; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; border-radius: 20px; padding: 3px 9px; background: var(--wait-soft); color: var(--wait); white-space: nowrap; }
+.badge.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.no { background: var(--no-soft); color: var(--no); }
+
+.empty { text-align: center; padding: 70px 20px; color: var(--muted); border: 1px dashed var(--line-2); border-radius: var(--r); }
+.empty b { display: block; font-family: var(--cond); font-style: italic; font-weight: 900; font-size: 26px; text-transform: uppercase; color: var(--soft); margin-bottom: 4px; }
+.loading { padding: 60px; text-align: center; color: var(--muted); }
+
+/* ---------- BARRA AZIONI MULTIPLE ---------- */
+.bulk { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 8px; background: var(--panel-3); border: 1px solid var(--line-2); border-radius: 16px; padding: 8px 8px 8px 16px; box-shadow: 0 20px 50px rgba(0,0,0,.6); max-width: calc(100vw - 24px); }
+.bulk b { font-family: var(--cond); font-weight: 800; font-size: 16px; white-space: nowrap; margin-right: 4px; }
+.bulk button { border: 1px solid var(--line-2); background: var(--panel-2); border-radius: 10px; padding: 8px 12px; font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+.bulk .b-ok { color: var(--ok); } .bulk .b-no { color: var(--no); }
+
+/* ---------- SCHEDA DETTAGLIO ---------- */
+.veil { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.veil.on { opacity: 1; pointer-events: auto; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: var(--panel); border-left: 1px solid var(--line-2); z-index: 41; transform: translateX(100%); transition: transform .25s cubic-bezier(.2,.8,.2,1); display: flex; flex-direction: column; }
+.drawer.on { transform: none; }
+.d-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px; padding-top: calc(14px + env(safe-area-inset-top)); border-bottom: 1px solid var(--line); }
+.d-head .pos { margin-right: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.d-body { flex: 1; overflow-y: auto; padding: 20px 20px 30px; -webkit-overflow-scrolling: touch; }
+.d-name { font-family: var(--cond); font-style: italic; font-weight: 900; font-size: 34px; line-height: 1; text-transform: uppercase; margin: 8px 0 4px; }
+.d-sub { color: var(--muted); font-size: 13.5px; margin-bottom: 16px; }
+.d-state { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 22px; }
+.d-state button { border: 1px solid var(--line-2); background: var(--panel-2); border-radius: 11px; padding: 11px 6px; font-family: var(--cond); font-weight: 800; font-size: 15px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+.d-state button kbd { font-family: var(--body); font-size: 10px; border: 1px solid var(--line-2); border-radius: 4px; padding: 0 4px; margin-left: 4px; opacity: .7; }
+.d-state .s-ok.on { background: var(--ok-soft); color: var(--ok); border-color: rgba(53,224,111,.55); }
+.d-state .s-no.on { background: var(--no-soft); color: var(--no); border-color: rgba(255,90,90,.55); }
+.d-state .s-wait.on { background: var(--wait-soft); color: var(--wait); border-color: rgba(245,197,66,.55); }
+.d-sec { font-family: var(--cond); font-weight: 700; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; }
+.contacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.contact { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; text-decoration: none; min-width: 0; }
+.contact:hover { border-color: var(--line-2); }
+.contact svg { width: 17px; height: 17px; flex: none; color: var(--silver); }
+.contact span { min-width: 0; }
+.contact small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.contact b { display: block; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vcard { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; margin-bottom: 10px; }
+.vphoto { display: block; width: 100%; aspect-ratio: 4/3; background: var(--panel-3) center/cover no-repeat; border: 0; padding: 0; }
+.vphoto.none { display: grid; place-items: center; color: var(--muted); font-size: 13px; aspect-ratio: 16/5; }
+.vinfo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; }
+.vinfo b { font-weight: 700; font-size: 16px; }
+.vinfo small { color: var(--muted); font-size: 12px; display: block; }
+.kv { display: grid; grid-template-columns: 140px 1fr; gap: 8px 14px; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
+.note { width: 100%; min-height: 90px; resize: vertical; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; outline: none; font-size: 14px; }
+.note:focus { border-color: var(--line-2); }
+.note-st { font-size: 12px; color: var(--muted); height: 16px; margin-top: 4px; }
+.danger { margin-top: 28px; border: 1px solid rgba(255,90,90,.35); background: transparent; color: var(--no); border-radius: 11px; padding: 10px 14px; font-weight: 600; font-size: 13.5px; }
+.danger:hover { background: var(--no-soft); }
+.keys { color: var(--muted); font-size: 12px; margin-top: 18px; line-height: 1.7; }
+.keys kbd { border: 1px solid var(--line-2); border-radius: 4px; padding: 0 5px; font-size: 11px; }
+
+/* ---------- FOTO A TUTTO SCHERMO ---------- */
+.lightbox { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.94); display: grid; place-items: center; padding: 20px; }
+.lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; }
+
+/* ---------- CONFERMA + TOAST ---------- */
+.modal { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 20px; }
+.modal-card { background: var(--panel); border: 1px solid var(--line-2); border-radius: 18px; padding: 22px; max-width: 380px; width: 100%; }
+.modal-card h3 { margin: 0 0 6px; font-family: var(--cond); font-weight: 800; font-size: 22px; text-transform: uppercase; }
+.modal-card p { color: var(--soft); margin: 0 0 18px; font-size: 14px; }
+.modal-card .row-btn { display: flex; gap: 8px; justify-content: flex-end; }
+.modal-card button { border: 1px solid var(--line-2); background: var(--panel-2); border-radius: 10px; padding: 10px 16px; font-weight: 600; }
+.modal-card .go { background: var(--no); color: #fff; border-color: var(--no); }
+.toast { position: fixed; left: 50%; top: calc(76px + env(safe-area-inset-top)); transform: translateX(-50%) translateY(-10px); background: var(--panel-3); border: 1px solid var(--line-2); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 80; opacity: 0; transition: .2s; pointer-events: none; }
+.toast.on { opacity: 1; transform: translateX(-50%); }
+.toast.err { border-color: var(--no); color: #ffb3b3; }
+
+/* ---------- TABLET / TELEFONO ---------- */
+@media (max-width: 1060px) {
+  .list-head { display: none; }
+  .row { grid-template-columns: 26px 72px 1fr auto; grid-template-areas: "ck th who q" "ck th cars q"; gap: 4px 12px; padding: 12px; }
+  .row > .ck { grid-area: ck; } .row > .thumb { grid-area: th; width: 72px; height: 56px; }
+  .row > .who { grid-area: who; } .row > .cars { grid-area: cars; } .row > .quick { grid-area: q; }
+  .row > .club, .row > .date { display: none; }
+  .stats { grid-template-columns: repeat(3, 1fr); }
+  .stats .stat:nth-child(1), .stats .stat:nth-child(5) { display: none; }
+}
+@media (max-width: 640px) {
+  html, body { font-size: 14px; }
+  .top-in { padding: 10px 14px; gap: 8px; flex-wrap: wrap; }
+  .brand b { font-size: 18px; }
+  .ev-select { order: 5; max-width: none; flex: 1 1 100%; width: 100%; min-width: 0; text-overflow: ellipsis; }
+  .live span { display: none; }
+  main { padding: 14px 12px 120px; }
+  .stat { padding: 10px 12px; }
+  .stat b { font-size: 28px; }
+  .tools { gap: 8px; }
+  .tabs { width: 100%; }
+  .tab { flex: 1; justify-content: center; padding: 9px 4px; font-size: 14px; letter-spacing: 0; }
+  .tab em { display: none; }
+  .search { min-width: 0; flex: 1 1 0; }
+  .sort { flex: none; max-width: 128px; }
+  .row { grid-template-columns: 22px 60px 1fr auto; }
+  .row > .thumb { width: 60px; height: 48px; }
+  .quick { flex-direction: column; }
+  .qb { width: 36px; height: 30px; }
+  .contacts { grid-template-columns: 1fr; }
+  .kv { grid-template-columns: 1fr; gap: 2px; }
+  .kv dd { margin-bottom: 8px; }
+  .keys, .d-state kbd { display: none; }
+  .d-state button { font-size: 14px; padding: 12px 4px; }
+  .bulk { left: 12px; right: 12px; transform: none; flex-wrap: wrap; justify-content: center; padding: 10px; }
+  .bulk b { width: 100%; text-align: center; }
+}
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<section class="login" id="login" hidden>
+  <form class="login-card" id="login-form" autocomplete="on">
+    <img src="assets/img/logo.jpg" alt="">
+    <h1>Area <span>Admin</span></h1>
+    <p>Gestione iscrizioni Padania Tuning</p>
+    <input type="password" id="pw" placeholder="Password staff" autocomplete="current-password" required>
+    <div class="login-err" id="login-err"></div>
+    <button class="btn-chrome" id="login-btn" type="submit">Entra</button>
+  </form>
+</section>
+
+<!-- ================= APP ================= -->
+<div id="app" hidden>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="index.html" title="Vai al sito">
+        <img src="assets/img/logo.jpg" alt="">
+        <div><b>Padania Tuning</b><small>Admin · Iscrizioni</small></div>
+      </a>
+      <span class="live" id="live"><i></i><span>Offline</span></span>
+      <select class="ev-select" id="ev" aria-label="Evento"></select>
+      <button class="icon-btn" id="reload" title="Ricarica">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+      <button class="icon-btn" id="logout" title="Esci">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stats">
+      <div class="stat"><span>Iscrizioni</span><b id="n-tot">0</b></div>
+      <div class="stat wait"><span>Da valutare</span><b id="n-wait">0</b></div>
+      <div class="stat ok"><span>Selezionati</span><b id="n-ok">0</b></div>
+      <div class="stat no"><span>Scartati</span><b id="n-no">0</b></div>
+      <div class="stat"><span>Auto selezionate</span><b id="n-cars">0</b></div>
+    </section>
+
+    <section class="tools">
+      <div class="tabs" id="tabs">
+        <button class="tab on" data-t="Da valutare">Da valutare <em>0</em></button>
+        <button class="tab" data-t="Selezionato">Selezionati <em>0</em></button>
+        <button class="tab" data-t="Non selezionato">Scartati <em>0</em></button>
+        <button class="tab" data-t="tutti">Tutti <em>0</em></button>
+      </div>
+      <label class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="q" placeholder="Cerca nome, targa, auto, club, Instagram…  ( / )">
+      </label>
+      <select class="sort" id="sort" aria-label="Ordina">
+        <option value="new">Più recenti</option>
+        <option value="old">Meno recenti</option>
+        <option value="az">Nome A→Z</option>
+        <option value="cars">Più auto</option>
+      </select>
+    </section>
+
+    <div class="list-head">
+      <span><input type="checkbox" class="ck" id="ck-all" title="Seleziona tutti"></span>
+      <span></span><span>Iscritto</span><span>Auto</span><span>Club</span><span>Inviata</span><span style="text-align:right">Decisione</span>
+    </div>
+    <div class="list" id="list"><div class="loading">Carico le iscrizioni…</div></div>
+  </main>
+
+  <div class="bulk" id="bulk" hidden>
+    <b id="bulk-n">0 selezionati</b>
+    <button class="b-ok" data-bulk="Selezionato">✓ Seleziona</button>
+    <button class="b-no" data-bulk="Non selezionato">✕ Scarta</button>
+    <button data-bulk="Da valutare">↺ Da valutare</button>
+    <button id="bulk-clear">Annulla</button>
+  </div>
+
+  <div class="veil" id="veil"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="d-head">
+      <span class="pos" id="d-pos"></span>
+      <button class="icon-btn" id="d-prev" title="Precedente (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="icon-btn" id="d-next" title="Successivo (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+      <button class="icon-btn" id="d-close" title="Chiudi (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="d-body" id="d-body"></div>
+  </aside>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  /* ---------- COLLEGAMENTO SUPABASE (stesso progetto dell'app check-in) ---------- */
+  var SB_URL = 'https://hsopppqfqetojkkglyns.supabase.co';
+  var SB_KEY = 'sb_publishable_v47ryZ33cUmqPqQM1sPu-Q_ry4hZvLO';   // chiave pubblica
+  var SB_STAFF = 'staff@padaniatuning.it';                        // utente staff (stessa password dell'app)
+  var BUCKET = 'foto-iscrizioni';
+
+  var sb = window.supabase.createClient(SB_URL, SB_KEY, {
+    auth: { persistSession: true, storageKey: 'pt_admin_auth', autoRefreshToken: true }
+  });
+
+  /* ---------- STATO ---------- */
+  var all = [];            // tutte le iscrizioni
+  var view = [];           // quelle mostrate (filtrate + ordinate)
+  var tab = 'Da valutare';
+  var evento = '';         // '' = tutti gli eventi
+  var picked = new Set();  // righe spuntate
+  var openId = null;       // scheda aperta
+  var urls = {};           // percorso foto -> link firmato
+  var chan = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+  var cars = function (r) { return Array.isArray(r.veicoli) ? r.veicoli : []; };
+  var fullName = function (r) { return ((r.nome || '') + ' ' + (r.cognome || '')).trim() || 'Senza nome'; };
+  var fmtDate = function (d, long) {
+    var x = new Date(d);
+    if (isNaN(x)) return '';
+    return x.toLocaleDateString('it-IT', long ? { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' } : { day: '2-digit', month: '2-digit' }) +
+      ' ' + x.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  function toast(msg, err) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast on' + (err ? ' err' : '');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.className = 'toast' + (err ? ' err' : ''); }, 2400);
+  }
+
+  function ask(title, text, okLabel) {
+    return new Promise(function (resolve) {
+      var m = document.createElement('div');
+      m.className = 'modal';
+      m.innerHTML = '<div class="modal-card"><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p>' +
+        '<div class="row-btn"><button data-a="0">Annulla</button><button class="go" data-a="1">' + esc(okLabel) + '</button></div></div>';
+      m.addEventListener('click', function (e) {
+        var a = e.target.getAttribute('data-a');
+        if (e.target === m || a !== null) { m.remove(); resolve(a === '1'); }
+      });
+      document.body.appendChild(m);
+    });
+  }
+
+  /* =========================================================
+     LOGIN
+     ========================================================= */
+  $('login-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var btn = $('login-btn');
+    btn.disabled = true; btn.textContent = 'Accesso…'; $('login-err').textContent = '';
+    var res = await sb.auth.signInWithPassword({ email: SB_STAFF, password: $('pw').value });
+    btn.disabled = false; btn.textContent = 'Entra';
+    if (res.error) { $('login-err').textContent = 'Password sbagliata.'; $('pw').select(); return; }
+    start();
+  });
+
+  $('logout').addEventListener('click', async function () {
+    if (chan) sb.removeChannel(chan);
+    await sb.auth.signOut();
+    location.reload();
+  });
+
+  sb.auth.getSession().then(function (r) {
+    if (r.data.session) start();
+    else { $('login').hidden = false; $('pw').focus(); }
+  });
+
+  function start() {
+    $('login').hidden = true;
+    $('app').hidden = false;
+    load();
+    live();
+  }
+
+  /* =========================================================
+     CARICAMENTO DATI
+     ========================================================= */
+  async function load() {
+    var rows = [], from = 0, step = 1000;
+    while (true) {
+      var res = await sb.from('iscrizioni').select('*').order('created_at', { ascending: false }).range(from, from + step - 1);
+      if (res.error) { $('list').innerHTML = '<div class="empty"><b>Errore</b>' + esc(res.error.message) + '</div>'; return; }
+      rows = rows.concat(res.data);
+      if (res.data.length < step) break;
+      from += step;
+    }
+    all = rows;
+    fillEvents();
+    render();
+  }
+
+  function fillEvents() {
+    var evs = [];
+    all.forEach(function (r) { if (r.evento && evs.indexOf(r.evento) < 0) evs.push(r.evento); }); // già in ordine: il più recente per primo
+    var sel = $('ev');
+    var prev = sel.value || localStorage.getItem('pt_admin_ev');
+    sel.innerHTML = '<option value="">Tutti gli eventi</option>' + evs.map(function (e) { return '<option>' + esc(e) + '</option>'; }).join('');
+    evento = (prev !== null && (prev === '' || evs.indexOf(prev) >= 0)) ? prev : (evs[0] || '');
+    sel.value = evento;
+  }
+
+  $('ev').addEventListener('change', function () {
+    evento = this.value;
+    try { localStorage.setItem('pt_admin_ev', evento); } catch (e) {}
+    picked.clear();
+    render();
+  });
+  $('reload').addEventListener('click', function () { load().then(function () { toast('Elenco aggiornato'); }); });
+
+  /* ---------- tempo reale: nuove iscrizioni e modifiche da altri dispositivi ---------- */
+  function live() {
+    chan = sb.channel('admin-iscrizioni')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'iscrizioni' }, function (p) {
+        if (p.eventType === 'DELETE') {
+          all = all.filter(function (r) { return r.id !== p.old.id; });
+        } else {
+          var i = all.findIndex(function (r) { return r.id === p.new.id; });
+          if (i >= 0) all[i] = p.new;
+          else { all.unshift(p.new); if (p.eventType === 'INSERT') toast('Nuova iscrizione: ' + fullName(p.new) + ' 🚗'); }
+          if (p.new.evento && !Array.from($('ev').options).some(function (o) { return o.value === p.new.evento; })) fillEvents();
+        }
+        render(true);
+      })
+      .subscribe(function (st) {
+        var on = st === 'SUBSCRIBED';
+        $('live').className = 'live' + (on ? ' on' : '');
+        $('live').lastChild.textContent = on ? 'Live' : 'Offline';
+      });
+  }
+
+  /* =========================================================
+     FILTRI + ELENCO
+     ========================================================= */
+  function inEvent() { return all.filter(function (r) { return !evento || r.evento === evento; }); }
+
+  function counts(list) {
+    var c = { tot: list.length, 'Da valutare': 0, 'Selezionato': 0, 'Non selezionato': 0, cars: 0 };
+    list.forEach(function (r) {
+      c[r.stato] = (c[r.stato] || 0) + 1;
+      if (r.stato === 'Selezionato') c.cars += cars(r).length || 1;
+    });
+    return c;
+  }
+
+  function haystack(r) {
+    return norm([r.nome, r.cognome, r.email, r.telefono, r.instagram, r.club, r.modifiche, r.note_admin]
+      .concat(cars(r).map(function (v) { return [v.marca, v.modello, v.targa, String(v.targa || '').replace(/\s/g, '')].join(' '); })).join(' '));
+  }
+
+  function render(soft) {
+    var base = inEvent();
+    var c = counts(base);
+    $('n-tot').textContent = c.tot;
+    $('n-wait').textContent = c['Da valutare'];
+    $('n-ok').textContent = c['Selezionato'];
+    $('n-no').textContent = c['Non selezionato'];
+    $('n-cars').textContent = c.cars;
+    document.querySelectorAll('.tab').forEach(function (b) {
+      var t = b.getAttribute('data-t');
+      b.querySelector('em').textContent = t === 'tutti' ? c.tot : (c[t] || 0);
+      b.classList.toggle('on', t === tab);
+    });
+
+    var q = norm($('q').value.trim());
+    var words = q ? q.split(/\s+/) : [];
+    view = base.filter(function (r) {
+      if (tab !== 'tutti' && r.stato !== tab) return false;
+      if (!words.length) return true;
+      var h = haystack(r);
+      return words.every(function (w) { return h.indexOf(w) >= 0; });
+    });
+    var s = $('sort').value;
+    view.sort(function (a, b) {
+      if (s === 'old') return new Date(a.created_at) - new Date(b.created_at);
+      if (s === 'az') return fullName(a).localeCompare(fullName(b), 'it');
+      if (s === 'cars') return cars(b).length - cars(a).length || new Date(b.created_at) - new Date(a.created_at);
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
+
+    // tolgo dalle spunte chi non è più visibile
+    var ids = new Set(view.map(function (r) { return r.id; }));
+    picked.forEach(function (id) { if (!ids.has(id)) picked.delete(id); });
+
+    var list = $('list');
+    if (!view.length) {
+      var msg = q ? 'Nessun risultato per “' + esc($('q').value) + '”.' :
+        tab === 'Da valutare' ? 'Hai valutato tutte le iscrizioni di questo evento.' :
+        tab === 'Selezionato' ? 'Non hai ancora selezionato nessuno.' :
+        tab === 'Non selezionato' ? 'Nessuna iscrizione scartata.' : 'Ancora nessuna iscrizione.';
+      list.innerHTML = '<div class="empty"><b>' + (q ? 'Niente qui' : tab === 'Da valutare' && base.length ? 'Tutto fatto ✓' : 'Vuoto') + '</b>' + msg + '</div>';
+    } else {
+      list.innerHTML = view.map(rowHtml).join('');
+    }
+    updateBulk();
+    loadThumbs();
+    if (openId) {
+      var cur = all.find(function (r) { return r.id === openId; });
+      if (!cur) closeDrawer(); else if (!soft || !document.activeElement || document.activeElement.id !== 'note') fillDrawer(cur);
+    }
+  }
+
+  function badge(st) {
+    var cls = st === 'Selezionato' ? ' ok' : st === 'Non selezionato' ? ' no' : '';
+    var lbl = st === 'Non selezionato' ? 'Scartato' : st;
+    return '<span class="badge' + cls + '">' + esc(lbl) + '</span>';
+  }
+
+  function plate(t) { return t ? '<span class="plate"><i>' + esc(String(t).toUpperCase()) + '</i></span>' : ''; }
+
+  var IC_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var IC_NO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M17 7L7 17M7 7l10 10"/></svg>';
+
+  function rowHtml(r) {
+    var v = cars(r);
+    var first = v.find(function (x) { return x && x.foto; });
+    var carList = v.slice(0, 3).map(function (x) {
+      return '<div class="car">' + plate(x.targa) + '<span>' + esc([x.marca, x.modello].filter(Boolean).join(' ')) + '</span></div>';
+    }).join('') + (v.length > 3 ? '<div class="car"><span style="color:var(--muted)">+ altre ' + (v.length - 3) + '</span></div>' : '');
+    return '<div class="row' + (picked.has(r.id) ? ' sel' : '') + '" data-id="' + r.id + '" data-s="' + esc(r.stato) + '">' +
+      '<input type="checkbox" class="ck" data-ck="' + r.id + '"' + (picked.has(r.id) ? ' checked' : '') + ' aria-label="Spunta">' +
+      '<div class="thumb"' + (first ? ' data-foto="' + esc(first.foto) + '"' : '') + '>' + (v.length > 1 ? '<b>×' + v.length + '</b>' : '') + '</div>' +
+      '<div class="who"><b>' + esc(fullName(r)) + '</b><small>' + (r.instagram ? '@' + esc(r.instagram) : esc(r.telefono || r.email)) + '</small></div>' +
+      '<div class="cars">' + (carList || '<span style="color:var(--muted)">—</span>') + '</div>' +
+      '<div class="club">' + esc(r.club || '—') + (r.note_admin ? '<small>📝 ' + esc(r.note_admin.slice(0, 40)) + '</small>' : '') + '</div>' +
+      '<div class="date">' + fmtDate(r.created_at) + '</div>' +
+      '<div class="quick">' +
+        '<button class="qb ok' + (r.stato === 'Selezionato' ? ' on' : '') + '" data-q="Selezionato" title="Seleziona">' + IC_OK + '</button>' +
+        '<button class="qb no' + (r.stato === 'Non selezionato' ? ' on' : '') + '" data-q="Non selezionato" title="Scarta">' + IC_NO + '</button>' +
+      '</div></div>';
+  }
+
+  /* ---------- foto: link firmati (il bucket è privato) ---------- */
+  async function signed(paths) {
+    var need = paths.filter(function (p) { return p && !urls[p]; });
+    need = need.filter(function (p, i) { return need.indexOf(p) === i; });
+    for (var i = 0; i < need.length; i += 100) {
+      var chunk = need.slice(i, i + 100);
+      var res = await sb.storage.from(BUCKET).createSignedUrls(chunk, 60 * 60 * 6);
+      if (res.data) res.data.forEach(function (d) { if (d.signedUrl) urls[d.path] = d.signedUrl; });
+    }
+  }
+  async function loadThumbs() {
+    var els = Array.from(document.querySelectorAll('.thumb[data-foto]'));
+    await signed(els.map(function (el) { return el.getAttribute('data-foto'); }));
+    els.forEach(function (el) {
+      var u = urls[el.getAttribute('data-foto')];
+      if (u) el.style.backgroundImage = 'url("' + u + '")';
+    });
+  }
+
+  /* ---------- interazioni elenco ---------- */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('.tab');
+    if (!b) return;
+    tab = b.getAttribute('data-t');
+    picked.clear();
+    render();
+  });
+  $('q').addEventListener('input', function () { render(); });
+  $('sort').addEventListener('change', function () { render(); });
+
+  $('list').addEventListener('click', function (e) {
+    var row = e.target.closest('.row');
+    if (!row) return;
+    var id = row.getAttribute('data-id');
+    if (e.target.matches('.ck')) {
+      e.target.checked ? picked.add(id) : picked.delete(id);
+      row.classList.toggle('sel', e.target.checked);
+      updateBulk();
+      return;
+    }
+    var q = e.target.closest('[data-q]');
+    if (q) {
+      var r = all.find(function (x) { return x.id === id; });
+      var to = q.getAttribute('data-q');
+      setState([id], r.stato === to ? 'Da valutare' : to);   // ri-cliccare annulla
+      return;
+    }
+    openDrawer(id);
+  });
+
+  $('ck-all').addEventListener('change', function () {
+    if (this.checked) view.forEach(function (r) { picked.add(r.id); }); else picked.clear();
+    render(true);
+  });
+
+  function updateBulk() {
+    $('bulk').hidden = picked.size === 0;
+    $('bulk-n').textContent = picked.size + (picked.size === 1 ? ' spuntato' : ' spuntati');
+    $('ck-all').checked = view.length > 0 && picked.size === view.length;
+  }
+  $('bulk').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-bulk]');
+    if (b) { setState(Array.from(picked), b.getAttribute('data-bulk')); picked.clear(); }
+  });
+  $('bulk-clear').addEventListener('click', function () { picked.clear(); render(true); });
+
+  /* =========================================================
+     SALVATAGGI
+     ========================================================= */
+  async function setState(ids, stato) {
+    var backup = {};
+    ids.forEach(function (id) {
+      var r = all.find(function (x) { return x.id === id; });
+      if (r) { backup[id] = r.stato; r.stato = stato; }
+    });
+    render(true);
+    var res = await sb.from('iscrizioni').update({ stato: stato }).in('id', ids);
+    if (res.error) {
+      ids.forEach(function (id) { var r = all.find(function (x) { return x.id === id; }); if (r) r.stato = backup[id]; });
+      render(true);
+      toast('Non salvato: ' + res.error.message, true);
+      return;
+    }
+    var lbl = stato === 'Selezionato' ? 'Selezionato ✓' : stato === 'Non selezionato' ? 'Scartato' : 'Rimesso da valutare';
+    toast(ids.length === 1 ? lbl : ids.length + ' iscrizioni → ' + (stato === 'Non selezionato' ? 'Scartati' : stato));
+  }
+
+  var noteTimer = null;
+  async function saveNote(id, text) {
+    var r = all.find(function (x) { return x.id === id; });
+    if (!r) return;
+    r.note_admin = text;
+    $('note-st') && ($('note-st').textContent = 'Salvataggio…');
+    var res = await sb.from('iscrizioni').update({ note_admin: text }).eq('id', id);
+    if ($('note-st')) $('note-st').textContent = res.error ? 'Errore: nota non salvata' : 'Nota salvata ✓';
+  }
+
+  async function remove(id) {
+    var r = all.find(function (x) { return x.id === id; });
+    if (!r) return;
+    var ok = await ask('Eliminare l’iscrizione?', fullName(r) + ' e le foto delle sue auto verranno cancellate per sempre. Se vuoi solo tenerla da parte, usa “Scarta”.', 'Elimina');
+    if (!ok) return;
+    var foto = cars(r).map(function (v) { return v.foto; }).filter(Boolean);
+    var res = await sb.from('iscrizioni').delete().eq('id', id);
+    if (res.error) { toast('Non eliminata: ' + res.error.message, true); return; }
+    if (foto.length) await sb.storage.from(BUCKET).remove(foto);
+    all = all.filter(function (x) { return x.id !== id; });
+    closeDrawer();
+    render();
+    toast('Iscrizione eliminata');
+  }
+
+  /* =========================================================
+     SCHEDA DETTAGLIO
+     ========================================================= */
+  var IC = {
+    tel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>',
+    wa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.6-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+    ig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg>'
+  };
+
+  function waNumber(t) {
+    var n = String(t || '').replace(/[^\d+]/g, '');
+    if (n.indexOf('+') === 0) return n.slice(1);
+    if (n.indexOf('00') === 0) return n.slice(2);
+    return n.length >= 9 && n.length <= 10 ? '39' + n : n;
+  }
+
+  function fillDrawer(r) {
+    var i = view.findIndex(function (x) { return x.id === r.id; });
+    $('d-pos').textContent = i >= 0 ? (i + 1) + ' di ' + view.length : '';
+    $('d-prev').disabled = i <= 0; $('d-next').disabled = i < 0 || i >= view.length - 1;
+
+    var v = cars(r);
+    var contacts =
+      (r.telefono ? '<a class="contact" href="tel:' + esc(r.telefono.replace(/\s/g, '')) + '">' + IC.tel + '<span><small>Telefono</small><b>' + esc(r.telefono) + '</b></span></a>' +
+                    '<a class="contact" href="https://wa.me/' + waNumber(r.telefono) + '" target="_blank" rel="noopener">' + IC.wa + '<span><small>WhatsApp</small><b>Scrivi</b></span></a>' : '') +
+      (r.email ? '<a class="contact" href="mailto:' + esc(r.email) + '">' + IC.mail + '<span><small>Email</small><b>' + esc(r.email) + '</b></span></a>' : '') +
+      (r.instagram ? '<a class="contact" href="https://instagram.com/' + encodeURIComponent(r.instagram) + '" target="_blank" rel="noopener">' + IC.ig + '<span><small>Instagram</small><b>@' + esc(r.instagram) + '</b></span></a>' : '');
+
+    var veicoli = v.map(function (x, k) {
+      var ph = x.foto
+        ? '<button class="vphoto" data-full="' + esc(x.foto) + '" style="background-image:url(&quot;' + esc(urls[x.foto] || '') + '&quot;)" aria-label="Apri foto"></button>'
+        : '<div class="vphoto none">Nessuna foto</div>';
+      return '<div class="vcard">' + ph + '<div class="vinfo"><span><small>Veicolo ' + (k + 1) + '</small><b>' + esc([x.marca, x.modello].filter(Boolean).join(' ') || '—') + '</b></span>' + plate(x.targa) + '</div></div>';
+    }).join('');
+
+    var kv = [
+      ['Modifiche', r.modifiche], ['Club', r.club], ['Ci ha conosciuto', r.conoscenza],
+      ['Evento', r.evento], ['Inviata il', fmtDate(r.created_at, true)]
+    ].filter(function (p) { return p[1]; }).map(function (p) { return '<dt>' + p[0] + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('');
+
+    $('d-body').innerHTML =
+      badge(r.stato) +
+      '<div class="d-name">' + esc(fullName(r)) + '</div>' +
+      '<div class="d-sub">' + v.length + (v.length === 1 ? ' auto' : ' auto') + ' · inviata ' + fmtDate(r.created_at, true) + '</div>' +
+      '<div class="d-state">' +
+        '<button class="s-ok' + (r.stato === 'Selezionato' ? ' on' : '') + '" data-st="Selezionato">✓ Seleziona<kbd>S</kbd></button>' +
+        '<button class="s-wait' + (r.stato === 'Da valutare' ? ' on' : '') + '" data-st="Da valutare">Da valutare<kbd>V</kbd></button>' +
+        '<button class="s-no' + (r.stato === 'Non selezionato' ? ' on' : '') + '" data-st="Non selezionato">✕ Scarta<kbd>N</kbd></button>' +
+      '</div>' +
+      '<div class="d-sec">Contatti</div><div class="contacts">' + contacts + '</div>' +
+      '<div class="d-sec">Auto</div>' + (veicoli || '<div class="vcard"><div class="vphoto none">Nessun veicolo</div></div>') +
+      (kv ? '<div class="d-sec">Dettagli</div><dl class="kv">' + kv + '</dl>' : '') +
+      '<div class="d-sec">Note interne (le vede solo lo staff)</div>' +
+      '<textarea class="note" id="note" placeholder="Es. auto già vista, chiedere foto migliore, amico di…">' + esc(r.note_admin) + '</textarea>' +
+      '<div class="note-st" id="note-st"></div>' +
+      '<button class="danger" id="d-del">Elimina iscrizione</button>' +
+      '<div class="keys"><kbd>←</kbd> <kbd>→</kbd> scorri · <kbd>S</kbd> seleziona · <kbd>N</kbd> scarta · <kbd>V</kbd> da valutare · <kbd>Esc</kbd> chiudi</div>';
+
+    // foto grandi
+    var paths = v.map(function (x) { return x.foto; }).filter(Boolean);
+    if (paths.some(function (p) { return !urls[p]; })) {
+      signed(paths).then(function () {
+        if (openId !== r.id) return;
+        document.querySelectorAll('.vphoto[data-full]').forEach(function (b) {
+          var u = urls[b.getAttribute('data-full')];
+          if (u) b.style.backgroundImage = 'url("' + u + '")';
+        });
+      });
+    }
+  }
+
+  function openDrawer(id) {
+    var r = all.find(function (x) { return x.id === id; });
+    if (!r) return;
+    openId = id;
+    fillDrawer(r);
+    $('d-body').scrollTop = 0;
+    $('drawer').classList.add('on'); $('veil').classList.add('on');
+    $('drawer').setAttribute('aria-hidden', 'false');
+  }
+  function closeDrawer() {
+    openId = null;
+    $('drawer').classList.remove('on'); $('veil').classList.remove('on');
+    $('drawer').setAttribute('aria-hidden', 'true');
+  }
+  function step(d) {
+    var i = view.findIndex(function (x) { return x.id === openId; });
+    var n = view[i + d];
+    if (n) openDrawer(n.id);
+  }
+
+  $('veil').addEventListener('click', closeDrawer);
+  $('d-close').addEventListener('click', closeDrawer);
+  $('d-prev').addEventListener('click', function () { step(-1); });
+  $('d-next').addEventListener('click', function () { step(1); });
+
+  $('d-body').addEventListener('click', function (e) {
+    var st = e.target.closest('[data-st]');
+    if (st && openId) { decide(st.getAttribute('data-st')); return; }
+    var ph = e.target.closest('[data-full]');
+    if (ph) { var u = urls[ph.getAttribute('data-full')]; if (u) lightbox(u); return; }
+    if (e.target.id === 'd-del') remove(openId);
+  });
+  $('d-body').addEventListener('input', function (e) {
+    if (e.target.id !== 'note') return;
+    var id = openId, val = e.target.value;
+    $('note-st').textContent = '…';
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { saveNote(id, val); }, 700);
+  });
+
+  // Decisione dalla scheda: se l'iscrizione esce dalla scheda attuale, passo alla successiva
+  function decide(stato) {
+    var id = openId;
+    var i = view.findIndex(function (x) { return x.id === id; });
+    var next = view[i + 1] || view[i - 1];
+    var leaves = tab !== 'tutti' && tab !== stato;
+    setState([id], stato);
+    if (leaves) { if (next && next.id !== id) openDrawer(next.id); else closeDrawer(); }
+  }
+
+  function lightbox(u) {
+    var l = document.createElement('div');
+    l.className = 'lightbox';
+    l.innerHTML = '<img src="' + esc(u) + '" alt="">';
+    l.addEventListener('click', function () { l.remove(); });
+    document.body.appendChild(l);
+  }
+
+  /* ---------- scorciatoie da tastiera ---------- */
+  document.addEventListener('keydown', function (e) {
+    var typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (e.key === 'Escape') {
+      var lb = document.querySelector('.lightbox'); if (lb) { lb.remove(); return; }
+      if (typing) { document.activeElement.blur(); return; }
+      if (openId) closeDrawer();
+      return;
+    }
+    if (typing || e.metaKey || e.ctrlKey || e.altKey || $('app').hidden) return;
+    if (e.key === '/') { e.preventDefault(); $('q').focus(); return; }
+    if (!openId) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); step(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
+    else if (e.key === 's' || e.key === 'S') decide('Selezionato');
+    else if (e.key === 'n' || e.key === 'N') decide('Non selezionato');
+    else if (e.key === 'v' || e.key === 'V') decide('Da valutare');
+  });
+})();
+</script>
+</body>
+</html>
