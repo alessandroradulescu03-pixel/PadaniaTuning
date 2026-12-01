@@ -169,6 +169,10 @@
 }
 .timeline li.done .dot { background: var(--green); border-color: var(--green); box-shadow: 0 0 10px rgba(53, 224, 111, 0.6); }
 .timeline li.now .dot { border-color: var(--pink); background: var(--pink-soft); animation: pulse 1.8s ease-in-out infinite; }
+.timeline li.no .dot { background: #ff5a5a; border-color: #ff5a5a; box-shadow: 0 0 10px rgba(255, 90, 90, 0.55); }
+.timeline li.done::before { background: rgba(53, 224, 111, 0.45); }
+.timeline li.skip { opacity: 0.45; }
+.timeline li b, .timeline li span { transition: color .3s; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(220, 220, 228, 0.15); } }
 .timeline b { display: block; color: var(--text); font-weight: 700; }
 .timeline span { font-size: 14px; color: var(--muted); }
@@ -263,8 +267,8 @@
     <h2>Cosa succede ora</h2>
     <ol class="timeline">
       <li class="done"><i class="dot"></i><b>Candidatura inviata</b><span>Abbiamo ricevuto i tuoi dati e le foto.</span></li>
-      <li class="now"><i class="dot"></i><b>Selezione dello staff</b><span>Valutiamo ogni auto candidata per l'area espositiva.</span></li>
-      <li><i class="dot"></i><b>Esito via email</b><span>Se vieni selezionato ricevi le istruzioni per ingresso e posizionamento. Il QR della mail ti servirà all'ingresso.</span></li>
+      <li class="now" id="tl-sel"><i class="dot"></i><b>Selezione dello staff</b><span>Valutiamo ogni auto candidata per l'area espositiva.</span></li>
+      <li id="tl-mail"><i class="dot"></i><b>Esito via email</b><span>Se vieni selezionato ricevi le istruzioni per ingresso e posizionamento. Il QR della mail ti servirà all'ingresso.</span></li>
     </ol>
   </section>
 
@@ -284,6 +288,42 @@
 
 <script src="assets/js/config.js"></script>
 <script src="assets/js/site.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+/* ---------- STATO DELLA CANDIDATURA (si aggiorna da solo quando lo staff decide) ---------- */
+(function () {
+  var CFG = window.PT_CONFIG || {};
+  var id = new URLSearchParams(location.search).get('c');
+  try { if (id) localStorage.setItem('pt_candidatura', id); else id = localStorage.getItem('pt_candidatura'); } catch (e) {}
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id) || !window.supabase || !CFG.SUPABASE_URL) return;
+  var sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false } });
+
+  function set(li, cls, titolo, testo) {
+    var el = document.getElementById(li);
+    el.className = cls;
+    el.querySelector('b').textContent = titolo;
+    el.querySelector('span').textContent = testo;
+  }
+  function mostra(s) {
+    if (!s) return;
+    if (s.stato === 'Selezionato') {
+      set('tl-sel', 'done', 'Sei stato selezionato! 🎉', 'La tua auto entra nell\'area espositiva.');
+      if (s.mail) set('tl-mail', 'done', 'Esito inviato via email', 'Controlla la posta (anche Spam): dentro trovi le istruzioni per ingresso e posizionamento.');
+      else set('tl-mail', 'now', 'Esito in arrivo via email', 'Stiamo preparando la mail con le istruzioni per ingresso e posizionamento.');
+    } else if (s.stato === 'Non selezionato') {
+      set('tl-sel', 'no', 'Non selezionato questa volta', 'Grazie per esserti candidato! Puoi comunque venire al raduno come visitatore.');
+      set('tl-mail', s.mail ? 'done' : 'skip', 'Esito via email', s.mail ? 'Ti abbiamo scritto via email.' : 'Per questo evento non riceverai la mail di selezione.');
+    }
+  }
+  function aggiorna() {
+    if (document.hidden) return;
+    sb.rpc('stato_candidatura', { p_id: id }).then(function (r) { if (!r.error) mostra(r.data); });
+  }
+  aggiorna();
+  setInterval(aggiorna, 30000);                       // ricontrolla ogni 30 secondi
+  document.addEventListener('visibilitychange', aggiorna);
+})();
+</script>
 <script>
 (function () {
   var EV = window.PT_CONFIG.EVENTO;

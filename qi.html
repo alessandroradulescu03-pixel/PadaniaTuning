@@ -888,7 +888,9 @@
         if (!res || !res.ok) throw new Error(res && res.error ? res.error : 'Errore sconosciuto');
         return entro(8000, copiaSb).then(function () {
           clearInterval(timerFasi);
-          location.href = 'conferma.html';
+          // la pagina di conferma mostra lo stato della candidatura (selezione + mail)
+          if (sbFatto) { try { localStorage.setItem('pt_candidatura', sbId); } catch (e) {} }
+          location.href = 'conferma.html' + (sbFatto ? '?c=' + sbId : '');
         });
       })
       .catch(function (err) {
