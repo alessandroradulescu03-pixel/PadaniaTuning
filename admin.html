@@ -174,6 +174,16 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
 .vinfo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; }
 .vinfo b { font-weight: 700; font-size: 16px; }
 .vinfo small { color: var(--muted); font-size: 12px; display: block; }
+.vdrv { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.vcard > .vdrv:first-child { border-top: 0; }
+.vdrv-ico { font-size: 18px; }
+.vdrv-who { flex: 1; min-width: 0; }
+.vdrv-who small { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+.vdrv-who b { font-weight: 600; font-size: 14.5px; }
+.vdrv-who .me { font-style: normal; font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--line-2); border-radius: 20px; padding: 1px 7px; margin-left: 6px; }
+.mini { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--panel-3); border: 1px solid var(--line); color: var(--silver); flex: none; }
+.mini svg { width: 16px; height: 16px; }
+.car .drv { font-style: normal; color: var(--muted); }
 .kv { display: grid; grid-template-columns: 140px 1fr; gap: 8px 14px; font-size: 14px; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
@@ -188,6 +198,14 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
 /* ---------- FOTO A TUTTO SCHERMO ---------- */
 .lightbox { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.94); display: grid; place-items: center; padding: 20px; }
 .lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; }
+.lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(20,18,22,.7); color: #fff; font-size: 28px; line-height: 1; display: grid; place-items: center; }
+.lb-prev { left: 16px; } .lb-next { right: 16px; }
+.lb-n { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: rgba(20,18,22,.75); border-radius: 20px; padding: 4px 12px; font-size: 13px; }
+.vphoto { position: relative; cursor: zoom-in; }
+.vcount { position: absolute; right: 10px; bottom: 10px; background: rgba(0,0,0,.7); border-radius: 8px; padding: 3px 8px; font-size: 12.5px; font-weight: 600; color: #fff; }
+.vstrip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; padding: 8px 10px 0; }
+.vthumb { aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-3) center / cover no-repeat; padding: 0; cursor: zoom-in; }
+.vthumb:hover { border-color: var(--silver); }
 
 /* ---------- CONFERMA + TOAST ---------- */
 .modal { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 20px; }
@@ -411,6 +429,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
           <div class="m-warn" id="m-warn"></div>
           <div class="m-hint">Riga vuota = nuovo paragrafo · <b>**testo**</b> = grassetto</div>
           <div class="opts">
+            <label><input type="checkbox" class="ck" data-f="box_qr"> QR d'ingresso (uno per ogni auto)</label>
             <label><input type="checkbox" class="ck" data-f="box_evento"> Riquadro con data, luogo e orario</label>
             <label><input type="checkbox" class="ck" data-f="box_auto"> Riepilogo con le sue auto e targhe</label>
             <label><input type="checkbox" class="ck" data-f="natale"> Tema natalizio 🎄</label>
@@ -435,6 +454,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
             <button class="icon-btn" id="pv-next" title="Iscritto successivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
           </div>
           <div class="pv-subj"><span>Oggetto</span><b id="pv-subj"></b></div>
+          <div class="m-warn" id="pv-warn" style="margin:0 0 10px"></div>
           <iframe id="pv-frame" title="Anteprima della mail"></iframe>
           <div class="test-row">
             <input type="email" id="test-to" placeholder="Tua mail per ricevere una prova">
@@ -485,6 +505,15 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
   var cars = function (r) { return Array.isArray(r.veicoli) ? r.veicoli : []; };
+  // chi guida un'auto: se non è indicato è chi si è iscritto
+  var pilota = function (v, r) {
+    var p = v && v.pilota;
+    return p && (p.nome || p.cognome) ? { nome: p.nome || '', cognome: p.cognome || '', telefono: p.telefono || '', iscritto: p.iscritto !== false }
+                                      : { nome: r.nome || '', cognome: r.cognome || '', telefono: r.telefono || '', iscritto: true };
+  };
+  var fotoDi = function (v) { return v && Array.isArray(v.foto_tutte) && v.foto_tutte.length ? v.foto_tutte : (v && v.foto ? [v.foto] : []); };
+  var nomePilota = function (p) { return (p.nome + ' ' + p.cognome).trim(); };
+  var altriPiloti = function (r) { return cars(r).map(function (v) { return pilota(v, r); }).filter(function (p) { return !p.iscritto; }); };
   var fullName = function (r) { return ((r.nome || '') + ' ' + (r.cognome || '')).trim() || 'Senza nome'; };
   var fmtDate = function (d, long) {
     var x = new Date(d);
@@ -617,8 +646,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
   }
 
   function haystack(r) {
-    return norm([r.nome, r.cognome, r.email, r.telefono, r.instagram, r.club, r.modifiche, r.note_admin]
-      .concat(cars(r).map(function (v) { return [v.marca, v.modello, v.targa, String(v.targa || '').replace(/\s/g, '')].join(' '); })).join(' '));
+    return norm([r.codice, r.nome, r.cognome, r.email, r.telefono, r.instagram, r.club, r.modifiche, r.note_admin]
+      .concat(cars(r).map(function (v) { var p = pilota(v, r); return [v.marca, v.modello, v.targa, String(v.targa || '').replace(/\s/g, ''), p.nome, p.cognome, p.telefono].join(' '); })).join(' '));
   }
 
   function render(soft) {
@@ -690,14 +719,19 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
 
   function rowHtml(r) {
     var v = cars(r);
-    var first = v.find(function (x) { return x && x.foto; });
+    var first = v.find(function (x) { return fotoDi(x).length; });
+    if (first) first = { foto: fotoDi(first)[0] };
     var carList = v.slice(0, 3).map(function (x) {
-      return '<div class="car">' + plate(x.targa) + '<span>' + esc([x.marca, x.modello].filter(Boolean).join(' ')) + '</span></div>';
+      var p = pilota(x, r);
+      return '<div class="car">' + plate(x.targa) + '<span>' + esc([x.marca, x.modello].filter(Boolean).join(' ')) +
+        (p.iscritto ? '' : '<em class="drv"> · 🧑 ' + esc(nomePilota(p)) + '</em>') + '</span></div>';
     }).join('') + (v.length > 3 ? '<div class="car"><span style="color:var(--muted)">+ altre ' + (v.length - 3) + '</span></div>' : '');
     return '<div class="row' + (picked.has(r.id) ? ' sel' : '') + '" data-id="' + r.id + '" data-s="' + esc(r.stato) + '">' +
       '<input type="checkbox" class="ck" data-ck="' + r.id + '"' + (picked.has(r.id) ? ' checked' : '') + ' aria-label="Spunta">' +
       '<div class="thumb"' + (first ? ' data-foto="' + esc(first.foto) + '"' : '') + '>' + (v.length > 1 ? '<b>×' + v.length + '</b>' : '') + '</div>' +
-      '<div class="who"><b>' + esc(fullName(r)) + '</b><small>' + (r.instagram ? '@' + esc(r.instagram) : esc(r.telefono || r.email)) + '</small></div>' +
+      '<div class="who"><b>' + esc(fullName(r)) + '</b><small>' +
+        (altriPiloti(r).length ? '👥 iscrive anche ' + altriPiloti(r).length + (altriPiloti(r).length === 1 ? ' pilota' : ' piloti')
+                               : r.instagram ? '@' + esc(r.instagram) : esc(r.telefono || r.email)) + '</small></div>' +
       '<div class="cars">' + (carList || '<span style="color:var(--muted)">—</span>') + '</div>' +
       '<div class="club">' + esc(r.club || '—') + (r.note_admin ? '<small>📝 ' + esc(r.note_admin.slice(0, 40)) + '</small>' : '') + '</div>' +
       '<div class="date">' + fmtDate(r.created_at) + (r.mail_selezione ? '<small>✉️ mail inviata</small>' : '') + '</div>' +
@@ -816,7 +850,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     if (!r) return;
     var ok = await ask('Eliminare l’iscrizione?', fullName(r) + ' e le foto delle sue auto verranno cancellate per sempre. Se vuoi solo tenerla da parte, usa “Scarta”.', 'Elimina');
     if (!ok) return;
-    var foto = cars(r).map(function (v) { return v.foto; }).filter(Boolean);
+    var foto = [].concat.apply([], cars(r).map(fotoDi));
     var res = await sb.from('iscrizioni').delete().eq('id', id);
     if (res.error) { toast('Non eliminata: ' + res.error.message, true); return; }
     if (foto.length) await sb.storage.from(BUCKET).remove(foto);
@@ -855,14 +889,30 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
       (r.email ? '<a class="contact" href="mailto:' + esc(r.email) + '">' + IC.mail + '<span><small>Email</small><b>' + esc(r.email) + '</b></span></a>' : '') +
       (r.instagram ? '<a class="contact" href="https://instagram.com/' + encodeURIComponent(r.instagram) + '" target="_blank" rel="noopener">' + IC.ig + '<span><small>Instagram</small><b>@' + esc(r.instagram) + '</b></span></a>' : '');
 
+    var piuPiloti = v.length > 1 || altriPiloti(r).length > 0;
     var veicoli = v.map(function (x, k) {
-      var ph = x.foto
-        ? '<button class="vphoto" data-full="' + esc(x.foto) + '" style="background-image:url(&quot;' + esc(urls[x.foto] || '') + '&quot;)" aria-label="Apri foto"></button>'
+      var fl = fotoDi(x);
+      var ph = fl.length
+        ? '<button class="vphoto" data-full="' + esc(fl[0]) + '" data-car="' + k + '" data-i="0" style="background-image:url(&quot;' + esc(urls[fl[0]] || '') + '&quot;)" aria-label="Apri foto">' +
+            (fl.length > 1 ? '<span class="vcount">📷 ' + fl.length + '</span>' : '') + '</button>' +
+          (fl.length > 1 ? '<div class="vstrip">' + fl.map(function (f, j) {
+            return '<button class="vthumb" data-full="' + esc(f) + '" data-car="' + k + '" data-i="' + j + '" style="background-image:url(&quot;' + esc(urls[f] || '') + '&quot;)" aria-label="Foto ' + (j + 1) + '"></button>';
+          }).join('') + '</div>' : '')
         : '<div class="vphoto none">Nessuna foto</div>';
-      return '<div class="vcard">' + ph + '<div class="vinfo"><span><small>Veicolo ' + (k + 1) + '</small><b>' + esc([x.marca, x.modello].filter(Boolean).join(' ') || '—') + '</b></span>' + plate(x.targa) + '</div></div>';
+      var p = pilota(x, r);
+      var drv = !piuPiloti ? '' :
+        '<div class="vdrv"><span class="vdrv-ico">🧑</span><span class="vdrv-who"><small>Guida</small><b>' + esc(nomePilota(p) || '—') + '</b>' +
+          (p.iscritto ? '<em class="me">iscritto</em>' : '') + '</span>' +
+          (!p.iscritto && p.telefono
+            ? '<a class="mini" href="tel:' + esc(p.telefono.replace(/\s/g, '')) + '" title="Chiama">' + IC.tel + '</a>' +
+              '<a class="mini" href="https://wa.me/' + waNumber(p.telefono) + '" target="_blank" rel="noopener" title="WhatsApp">' + IC.wa + '</a>'
+            : '') +
+        '</div>';
+      return '<div class="vcard">' + ph + '<div class="vinfo"><span><small>Veicolo ' + (k + 1) + '</small><b>' + esc([x.marca, x.modello].filter(Boolean).join(' ') || '—') + '</b></span>' + plate(x.targa) + '</div>' + drv + '</div>';
     }).join('');
 
     var kv = [
+      ['Codice ingresso', r.codice ? codiciAuto(r).map(function (q) { return q.code; }).join('  ·  ') : ''],
       ['Modifiche', r.modifiche], ['Club', r.club], ['Ci ha conosciuto', r.conoscenza],
       ['Evento', r.evento], ['Inviata il', fmtDate(r.created_at, true)]
     ].filter(function (p) { return p[1]; }).map(function (p) { return '<dt>' + p[0] + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('');
@@ -870,7 +920,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     $('d-body').innerHTML =
       badge(r.stato) +
       '<div class="d-name">' + esc(fullName(r)) + '</div>' +
-      '<div class="d-sub">' + v.length + (v.length === 1 ? ' auto' : ' auto') + ' · inviata ' + fmtDate(r.created_at, true) + '</div>' +
+      '<div class="d-sub">' + v.length + ' auto' + (altriPiloti(r).length ? ' · ' + (altriPiloti(r).length + 1) + ' piloti' : '') + ' · inviata ' + fmtDate(r.created_at, true) + '</div>' +
       '<div class="d-state">' +
         '<button class="s-ok' + (r.stato === 'Selezionato' ? ' on' : '') + '" data-st="Selezionato">✓ Seleziona<kbd>S</kbd></button>' +
         '<button class="s-wait' + (r.stato === 'Da valutare' ? ' on' : '') + '" data-st="Da valutare">Da valutare<kbd>V</kbd></button>' +
@@ -882,6 +932,17 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
           '</span><button id="d-mail">' + (r.mail_selezione ? 'Rimanda' : 'Scrivi mail') + '</button></div>'
         : '') +
       '<div class="d-sec">Contatti</div><div class="contacts">' + contacts + '</div>' +
+      (piuPiloti ? '<div class="d-sec">Piloti · chi guida cosa</div><div class="vcard">' + v.map(function (x) {
+          var p = pilota(x, r);
+          return '<div class="vdrv"><span class="vdrv-ico">🧑</span><span class="vdrv-who"><b>' + esc(nomePilota(p) || '—') + '</b>' +
+            (p.iscritto ? '<em class="me">iscritto</em>' : '') +
+            '<small style="text-transform:none;letter-spacing:0;font-size:12.5px">' + esc([x.marca, x.modello].filter(Boolean).join(' ')) + (x.targa ? ' · ' + esc(String(x.targa).toUpperCase()) : '') +
+            (!p.iscritto && p.telefono ? ' · ' + esc(p.telefono) : '') + '</small></span>' +
+            (!p.iscritto && p.telefono
+              ? '<a class="mini" href="tel:' + esc(p.telefono.replace(/\s/g, '')) + '" title="Chiama">' + IC.tel + '</a>' +
+                '<a class="mini" href="https://wa.me/' + waNumber(p.telefono) + '" target="_blank" rel="noopener" title="WhatsApp">' + IC.wa + '</a>'
+              : '') + '</div>';
+        }).join('') + '</div>' : '') +
       '<div class="d-sec">Auto</div>' + (veicoli || '<div class="vcard"><div class="vphoto none">Nessun veicolo</div></div>') +
       (kv ? '<div class="d-sec">Dettagli</div><dl class="kv">' + kv + '</dl>' : '') +
       '<div class="d-sec">Note interne (le vede solo lo staff)</div>' +
@@ -891,11 +952,11 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
       '<div class="keys"><kbd>←</kbd> <kbd>→</kbd> scorri · <kbd>S</kbd> seleziona · <kbd>N</kbd> scarta · <kbd>V</kbd> da valutare · <kbd>Esc</kbd> chiudi</div>';
 
     // foto grandi
-    var paths = v.map(function (x) { return x.foto; }).filter(Boolean);
+    var paths = [].concat.apply([], v.map(fotoDi));
     if (paths.some(function (p) { return !urls[p]; })) {
       signed(paths).then(function () {
         if (openId !== r.id) return;
-        document.querySelectorAll('.vphoto[data-full]').forEach(function (b) {
+        document.querySelectorAll('#d-body [data-full]').forEach(function (b) {
           var u = urls[b.getAttribute('data-full')];
           if (u) b.style.backgroundImage = 'url("' + u + '")';
         });
@@ -932,7 +993,12 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     var st = e.target.closest('[data-st]');
     if (st && openId) { decide(st.getAttribute('data-st')); return; }
     var ph = e.target.closest('[data-full]');
-    if (ph) { var u = urls[ph.getAttribute('data-full')]; if (u) lightbox(u); return; }
+    if (ph) {
+      var cur = all.find(function (x) { return x.id === openId; });
+      var fl = fotoDi(cars(cur)[+ph.getAttribute('data-car')]);
+      lightbox(fl, +ph.getAttribute('data-i'));
+      return;
+    }
     if (e.target.id === 'd-del') remove(openId);
     if (e.target.id === 'd-mail') { var id = openId; closeDrawer(); openMail([id]); }
   });
@@ -954,12 +1020,28 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     if (leaves) { if (next && next.id !== id) openDrawer(next.id); else closeDrawer(); }
   }
 
-  function lightbox(u) {
-    var l = document.createElement('div');
-    l.className = 'lightbox';
-    l.innerHTML = '<img src="' + esc(u) + '" alt="">';
-    l.addEventListener('click', function () { l.remove(); });
-    document.body.appendChild(l);
+  // galleria a tutto schermo: frecce / tastiera ← → per scorrere, clic fuori o Esc per chiudere
+  var lb = null;
+  function lightbox(list, i) {
+    if (!list.length) return;
+    if (lb) lb.remove();
+    lb = document.createElement('div');
+    lb.className = 'lightbox';
+    lb.innerHTML = '<img alt="">' +
+      (list.length > 1 ? '<button class="lb-nav lb-prev" aria-label="Foto precedente">‹</button><button class="lb-nav lb-next" aria-label="Foto successiva">›</button><span class="lb-n"></span>' : '');
+    var show = function (k) {
+      i = (k + list.length) % list.length;
+      lb.querySelector('img').src = urls[list[i]] || '';
+      var n = lb.querySelector('.lb-n'); if (n) n.textContent = (i + 1) + ' / ' + list.length;
+    };
+    lb._step = function (d) { show(i + d); };
+    lb.addEventListener('click', function (e) {
+      if (e.target.classList.contains('lb-prev')) return show(i - 1);
+      if (e.target.classList.contains('lb-next')) return show(i + 1);
+      if (e.target.tagName !== 'IMG') { lb.remove(); lb = null; }
+    });
+    document.body.appendChild(lb);
+    show(i || 0);
   }
 
   /* =========================================================
@@ -975,8 +1057,15 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
   var PH = [
     ['nome', 'Nome'], ['cognome', 'Cognome'], ['auto', 'Auto + targa'], ['targhe', 'Targhe'], ['n_auto', 'N° auto'],
     ['instagram', 'Instagram'], ['club', 'Club'], ['evento', 'Evento'], ['data', 'Data'], ['luogo', 'Luogo'],
-    ['indirizzo', 'Indirizzo'], ['orario', 'Orario']
+    ['indirizzo', 'Indirizzo'], ['orario', 'Orario'], ['codice', 'Codice ingresso']
   ];
+  var QR_API = 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=';
+  // codici d'ingresso: uno per auto (PT-K7F3QX-1, PT-K7F3QX-2…)
+  function codiciAuto(r) {
+    if (!r.codice) return [];
+    var v = cars(r);
+    return (v.length ? v : [{}]).map(function (x, i) { return { code: r.codice + '-' + (i + 1), car: x }; });
+  }
   var MAIL_DEF = {
     oggetto: '✅ Sei stato selezionato! {evento} · {data}',
     titolo: 'Ciao {nome},\nsei dentro!',
@@ -984,8 +1073,9 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
            'Ti aspettiamo **{data}** in {indirizzo}, {orario}.\n\n' +
            'All\'ingresso dai il tuo nome allo staff: ti controlliamo in lista e ti indichiamo dove posizionare l\'auto. L\'ingresso si paga in loco.\n\n' +
            'Grazie per la passione che condividi con noi, ci vediamo al raduno! 🏁',
+    box_qr: true,
     box_evento: true,
-    box_auto: true,
+    box_auto: false,   // auto e targhe sono già sotto ai QR
     natale: /dicembre/i.test(EVC.data || '')
   };
   var tpl = null, mvPick = new Set(), mvCur = null, mvField = 'm-testo', mvSending = false;
@@ -1009,7 +1099,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
       instagram: r.instagram ? '@' + r.instagram : '',
       club: r.club || '',
       evento: e.nome, data: e.data,
-      luogo: EVC.luogo || '', indirizzo: EVC.indirizzo || '', orario: EVC.orarioRaduno || ''
+      luogo: EVC.luogo || '', indirizzo: EVC.indirizzo || '', orario: EVC.orarioRaduno || '',
+      codice: r.codice || ''
     };
   }
   function fill(s, v, html) {
@@ -1049,6 +1140,25 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
             '<div class="dm-t" style="font-size:14px;color:' + T + ';font-weight:bold;margin-top:6px">' + esc(giorno) + (v.orario ? ' &middot; ' + esc(v.orario) : '') + '</div>' +
           '</td></tr></table></td></tr>';
 
+    var qr = codiciAuto(r), multi = qr.length > 1, altri = altriPiloti(r);
+    var boxQr = !t.box_qr || !qr.length ? '' :
+      '<tr><td align="center" style="padding:10px 20px 10px">' +
+        '<div class="dm-l" style="border-top:1px solid ' + L + ';margin:0 0 18px"></div>' +
+        '<div class="dm-t" style="margin:0 0 6px;' + F + 'font-size:24px;font-style:italic;font-weight:900;color:' + T + ';text-transform:uppercase">' + (multi ? 'I tuoi QR d\'ingresso' : 'Il tuo QR d\'ingresso') + '</div>' +
+        '<p class="dm-s" style="' + P + ';font-size:14px;text-align:center">' +
+          (multi ? 'Un QR per ogni auto: ognuna entra con il suo.' + (altri.length ? ' Inoltra questa mail a chi guida le altre auto, oppure mandagli il suo QR.' : '')
+                 : 'Mostralo all\'ingresso dal telefono, non serve stamparlo.') + '</p>' +
+        qr.map(function (q) {
+          var nome = [q.car.marca, q.car.modello].filter(Boolean).join(' ');
+          return '<div style="margin:0 auto 22px;text-align:center">' +
+            '<img src="' + QR_API + encodeURIComponent(q.code) + '" width="200" height="200" alt="QR ' + esc(q.code) + '" style="display:inline-block;border-radius:12px;border:1px solid ' + L + ';background:#ffffff">' +
+            '<div class="dm-t" style="margin-top:8px;' + F + 'font-size:22px;font-weight:800;letter-spacing:2px;color:' + T + '">' + esc(q.code) + '</div>' +
+            (nome || q.car.targa ? '<div class="dm-m" style="font-size:13px;color:' + M + '">' + esc(nome) + (q.car.targa ? (nome ? ' &middot; ' : '') + esc(String(q.car.targa).toUpperCase()) : '') + '</div>' : '') +
+            (altri.length ? '<div class="dm-t" style="font-size:14px;font-weight:bold;color:' + T + ';margin-top:2px">Guida ' + esc(nomePilota(pilota(q.car, r))) + '</div>' : '') +
+          '</div>';
+        }).join('') +
+      '</td></tr>';
+
     var boxAuto = !t.box_auto ? '' :
       '<tr><td style="padding:12px 20px 4px">' +
         '<div class="dm-t" style="margin:0 0 6px;' + F + 'font-size:22px;font-style:italic;font-weight:900;color:' + T + ';text-transform:uppercase">' + (cars(r).length > 1 ? 'Le tue auto selezionate' : 'La tua auto selezionata') + '</div>' +
@@ -1078,7 +1188,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
         '<h1 class="dm-t" style="margin:10px 0 16px;' + F + 'font-size:40px;line-height:1;font-style:italic;font-weight:900;color:' + T + ';text-transform:uppercase">' + rich(t.titolo).replace(/\n/g, '<br>') + '</h1>' +
         corpo +
       '</td></tr>' +
-      boxEvento + boxAuto +
+      boxQr + boxEvento + boxAuto +
       '<tr><td style="padding:20px 20px 6px"><p class="dm-t" style="' + P + ';color:' + T + '">Team Padania Tuning ' + (N ? '&#127877;' : '&#127937;') + '</p></td></tr>' +
       '<tr><td style="padding:8px 20px 22px">' +
         '<a href="' + INSTAGRAM_URL + '" class="' + (N ? '' : 'dm-btn') + '" style="display:block;text-align:center;background:' + A + ';color:#ffffff;text-decoration:none;' + F + 'font-size:19px;font-weight:900;font-style:italic;padding:14px;border-radius:12px">Seguici su Instagram</a>' +
@@ -1092,6 +1202,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     var plain = function (s) { return fill(s, v).replace(/\*\*([^*]+?)\*\*/g, '$1'); };
     var text = plain(t.titolo).replace(/\n/g, ' ') + '\n\n' + plain(t.testo) +
       (t.box_evento ? '\n\n' + [v.data, v.luogo, v.indirizzo, v.orario].filter(Boolean).join(' · ') : '') +
+      (t.box_qr && qr.length ? '\n\nCodice d\'ingresso: ' + qr.map(function (q) { return q.code + (q.car.targa ? ' (' + String(q.car.targa).toUpperCase() + ')' : ''); }).join(', ') : '') +
       (t.box_auto && v.auto ? '\n\nAuto selezionata: ' + v.auto : '') +
       '\n\nTeam Padania Tuning\n' + INSTAGRAM_URL;
     return { subject: plain(t.oggetto).replace(/\s+/g, ' ').trim(), html: html, text: text };
@@ -1219,6 +1330,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     $('pv-name').textContent = fullName(r) + '  ·  ' + (i + 1) + ' di ' + list.length;
     $('pv-mail').textContent = r.email || '';
     $('pv-subj').textContent = m.subject;
+    $('pv-warn').textContent = tpl.box_qr && !r.codice ? '⚠️ Questo iscritto non ha ancora il codice d\'ingresso: lancia lo script SQL 04 su Supabase.' : '';
     $('pv-frame').srcdoc = m.html;
   }
   function pvStep(d) {
@@ -1275,6 +1387,10 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
   $('mv-send').addEventListener('click', async function () {
     var list = mvList().filter(function (r) { return mvPick.has(r.id) && r.email; });
     if (!list.length) return;
+    if (tpl.box_qr && list.some(function (r) { return !r.codice; })) {
+      toast('Alcuni iscritti non hanno il codice d\'ingresso: lancia lo script SQL 04 su Supabase e ricarica', true);
+      return;
+    }
     var gia = list.filter(function (r) { return r.mail_selezione; }).length;
     var ok = await ask('Inviare ' + list.length + (list.length === 1 ? ' mail?' : ' mail?'),
       'Ognuno riceve la mail con i suoi dati, come nell\'anteprima.' + (gia ? ' Attenzione: ' + gia + (gia === 1 ? ' l\'ha già ricevuta.' : ' l\'hanno già ricevuta.') : ''),
@@ -1309,13 +1425,14 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
   document.addEventListener('keydown', function (e) {
     var typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
     if (e.key === 'Escape') {
-      var lb = document.querySelector('.lightbox'); if (lb) { lb.remove(); return; }
+      if (lb) { lb.remove(); lb = null; return; }
       if (document.querySelector('.modal')) return;
       if (typing) { document.activeElement.blur(); return; }
       if (!$('mv').hidden) { closeMail(); return; }
       if (openId) closeDrawer();
       return;
     }
+    if (lb && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); lb._step(e.key === 'ArrowRight' ? 1 : -1); return; }
     if (typing || e.metaKey || e.ctrlKey || e.altKey || $('app').hidden || !$('mv').hidden) return;
     if (e.key === '/') { e.preventDefault(); $('q').focus(); return; }
     if (!openId) return;

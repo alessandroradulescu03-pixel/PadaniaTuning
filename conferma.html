@@ -254,7 +254,7 @@
     <div class="pass-top">
       <div class="check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
       <h1 class="pass-title"><span>Candidatura</span><span class="stroke">Ricevuta</span></h1>
-      <p class="pass-sub">Grazie! Il tuo garage è arrivato allo staff Padania Tuning. Ti abbiamo mandato una mail di conferma con il riepilogo e il tuo QR code.</p>
+      <p class="pass-sub">Grazie! Il tuo garage è arrivato allo staff Padania Tuning. Ti abbiamo mandato una mail di conferma con il riepilogo.</p>
     </div>
     <div class="pass-tear"></div>
     <div class="pass-info">
@@ -268,7 +268,7 @@
     <ol class="timeline">
       <li class="done"><i class="dot"></i><b>Candidatura inviata</b><span>Abbiamo ricevuto i tuoi dati e le foto.</span></li>
       <li class="now" id="tl-sel"><i class="dot"></i><b>Selezione dello staff</b><span>Valutiamo ogni auto candidata per l'area espositiva.</span></li>
-      <li id="tl-mail"><i class="dot"></i><b>Esito via email</b><span>Se vieni selezionato ricevi le istruzioni per ingresso e posizionamento. Il QR della mail ti servirà all'ingresso.</span></li>
+      <li id="tl-mail"><i class="dot"></i><b>Esito via email</b><span>Se vieni selezionato ricevi una mail con il QR d'ingresso (uno per ogni auto) e le istruzioni per il posizionamento.</span></li>
     </ol>
   </section>
 
@@ -308,8 +308,8 @@
     if (!s) return;
     if (s.stato === 'Selezionato') {
       set('tl-sel', 'done', 'Sei stato selezionato! 🎉', 'La tua auto entra nell\'area espositiva.');
-      if (s.mail) set('tl-mail', 'done', 'Esito inviato via email', 'Controlla la posta (anche Spam): dentro trovi le istruzioni per ingresso e posizionamento.');
-      else set('tl-mail', 'now', 'Esito in arrivo via email', 'Stiamo preparando la mail con le istruzioni per ingresso e posizionamento.');
+      if (s.mail) set('tl-mail', 'done', 'Esito inviato via email', 'Controlla la posta (anche Spam): dentro trovi il QR d\'ingresso e le istruzioni per il posizionamento.');
+      else set('tl-mail', 'now', 'Esito in arrivo via email', 'Stiamo preparando la mail con il QR d\'ingresso e le istruzioni.');
     } else if (s.stato === 'Non selezionato') {
       set('tl-sel', 'no', 'Non selezionato questa volta', 'Grazie per esserti candidato! Puoi comunque venire al raduno come visitatore.');
       set('tl-mail', s.mail ? 'done' : 'skip', 'Esito via email', s.mail ? 'Ti abbiamo scritto via email.' : 'Per questo evento non riceverai la mail di selezione.');

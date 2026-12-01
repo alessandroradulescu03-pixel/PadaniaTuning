@@ -392,6 +392,15 @@
 .photo.has-file { border-style: solid; border-color: rgba(220, 220, 228, 0.5); }
 .photo.has-file .photo-text span { color: var(--pink); }
 .photo.field-invalid { border-color: var(--error); }
+.ph-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.ph-grid:empty { display: none; }
+.ph { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; background: #201c23 center / cover no-repeat; border: 1px solid var(--line); }
+.ph-main { position: absolute; left: 6px; bottom: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; background: rgba(10, 10, 10, 0.75); color: #fff; border-radius: 6px; padding: 2px 6px; }
+.ph-rm { position: absolute; top: -7px; right: -7px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #141216; background: #f4f2f5; color: #0a0a0a; font-size: 16px; font-weight: 700; line-height: 1; padding: 0; cursor: pointer; display: grid; place-items: center; }
+.ph-grid + .photo { margin-top: 10px; }
+.photo.more { border-style: solid; }
+.photo.more .photo-thumb { font-size: 30px; font-weight: 300; color: var(--pink); }
+.photo.more .photo-text span { word-break: normal; }
 
 /* ---------- ALTRI CAMPI ---------- */
 .extra { display: grid; gap: 16px; margin-top: 24px; }
@@ -412,6 +421,39 @@
 }
 .privacy input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--pink); flex-shrink: 0; }
 .privacy.field-invalid { border-color: var(--error); }
+
+/* ---------- ALTRI PILOTI ---------- */
+.privacy.toggle { margin-top: 18px; border-color: var(--line); transition: border-color .2s, background .2s; }
+.privacy.toggle b { display: block; color: var(--text); font-size: 15px; margin-bottom: 2px; }
+.privacy.toggle span { color: var(--muted); font-size: 13.5px; }
+.privacy.toggle:has(input:checked) { border-color: var(--pink-line, rgba(220,220,228,.3)); background: var(--pink-soft); }
+.altri { margin-top: 12px; }
+.altri[hidden] { display: none; }
+.pilota {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #1d1a20 0%, #151317 100%);
+  border: 1px solid var(--line);
+}
+.pilota-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.pilota-head b { font-family: var(--cond); font-size: 20px; font-weight: 800; font-style: italic; margin-right: auto; }
+.pilota-head button {
+  background: none; border: 1px solid rgba(255, 255, 255, 0.14); color: var(--muted);
+  border-radius: 20px; padding: 5px 11px; font-family: var(--body); font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.pilota-head button:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.3); }
+.pilota-head .rm { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; }
+.btn-add {
+  width: 100%; margin-top: 12px; padding: 13px; border-radius: 14px;
+  background: none; border: 1px dashed rgba(255, 255, 255, 0.2); color: var(--soft, #d6d0da);
+  font-family: var(--body); font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.btn-add:hover { border-style: solid; border-color: var(--pink); color: var(--text); }
+.btn-add[hidden] { display: none; }
+.guida { margin: 0 0 14px; }
+.guida[hidden] { display: none; }
+.count[hidden] { display: none; }
 
 /* ---------- BOTTONI ---------- */
 .actions { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 24px; }
@@ -547,6 +589,16 @@
         <label class="fld full"><span>Instagram <small>(facoltativo)</small></span><div class="ig-wrap"><input type="text" name="instagram" placeholder="tuoprofilo" autocapitalize="off"></div></label>
       </div>
 
+      <!-- ALTRI PILOTI -->
+      <label class="privacy toggle" id="altri-toggle">
+        <input type="checkbox" name="per_altri" id="per_altri">
+        <span><b>Porto più di un'auto o iscrivo anche altre persone</b>Spunta se oltre a te c'è qualcun altro alla guida: un amico, oppure chi guida la tua seconda auto.</span>
+      </label>
+      <div class="altri" id="altri" hidden>
+        <div id="altri-list"></div>
+        <button type="button" class="btn-add" id="add-pilota">+ Aggiungi un'altra persona</button>
+      </div>
+
       <div class="form-msg" id="msg-1" role="alert"></div>
 
       <div class="actions">
@@ -557,9 +609,9 @@
     <!-- STEP 2 -->
     <div id="step-2" class="form-step">
       <h2>Il tuo garage</h2>
-      <p class="panel-intro">Quante auto vuoi candidare?</p>
+      <p class="panel-intro" id="garage-intro">Con che auto vieni?</p>
 
-      <div class="count" role="radiogroup" aria-label="Numero di veicoli">
+      <div class="count" id="count" role="radiogroup" aria-label="Numero di veicoli" hidden>
         <input type="radio" name="numero_veicoli" id="nv1" value="1" checked><label for="nv1">1</label>
         <input type="radio" name="numero_veicoli" id="nv2" value="2"><label for="nv2">2</label>
         <input type="radio" name="numero_veicoli" id="nv3" value="3"><label for="nv3">3</label>
@@ -609,6 +661,8 @@
   var EV = CFG.EVENTO;
   var form = document.getElementById('qiForm');
   var MAX_VEICOLI = 6;
+  var MAX_FOTO = 6;                 // foto per ogni auto
+  var fotoAuto = {};                // auto -> elenco dei file scelti (la prima è la principale)
 
   // --- Pass d'ingresso (dati da config.js) ---
   var MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
@@ -638,7 +692,8 @@
   for (var i = 1; i <= MAX_VEICOLI; i++) {
     html +=
       '<div id="v-' + i + '" class="car"' + (i > 1 ? ' style="display:none"' : '') + '>' +
-        '<div class="car-head"><b>Veicolo ' + i + '</b>' + (i === 1 ? '<span>foto obbligatoria</span>' : '') + '</div>' +
+        '<div class="car-head"><b>Veicolo ' + i + '</b>' + (i === 1 ? '<span>almeno 1 foto obbligatoria</span>' : '') + '</div>' +
+        '<label class="fld guida" hidden><span>Chi guida quest\'auto?<em>*</em></span><select name="guida_' + i + '"></select></label>' +
         '<div class="car-row">' +
           '<label class="fld"><span>Marca<em>*</em></span><input type="text" name="marca_' + i + '" placeholder="es. BMW"></label>' +
           '<label class="fld"><span>Modello<em>*</em></span><input type="text" name="modello_' + i + '" placeholder="es. M3 E46"></label>' +
@@ -646,26 +701,50 @@
         '<div class="plate"><span class="plate-eu">I</span>' +
           '<input type="text" name="targa_' + i + '" placeholder="AB 123 CD" maxlength="10" autocapitalize="characters" aria-label="Targa veicolo ' + i + '">' +
           '<span class="plate-side"></span></div>' +
-        '<span class="plate-hint">Targa<em style="color:var(--pink);font-style:normal">*</em> · serve anche per il tuo QR d\'ingresso</span>' +
-        '<label class="photo">' +
+        '<span class="plate-hint">Targa<em style="color:var(--pink);font-style:normal">*</em> · la controlliamo all\'ingresso</span>' +
+        '<div class="ph-grid" id="ph-' + i + '"></div>' +
+        '<label class="photo" id="ph-add-' + i + '">' +
           '<span class="photo-thumb">📸</span>' +
-          '<span class="photo-text"><b>' + (i === 1 ? 'Carica la foto dell\'auto' : 'Aggiungi una foto') + '</b><span>JPG o PNG, anche dal telefono</span></span>' +
-          '<input type="file" name="foto_' + i + '" accept="image/*">' +
+          '<span class="photo-text"><b>' + (i === 1 ? 'Carica le foto dell\'auto' : 'Aggiungi le foto') + '</b><span>Fino a ' + MAX_FOTO + ' foto · JPG o PNG, anche dal telefono</span></span>' +
+          '<input type="file" name="foto_' + i + '" accept="image/*" multiple>' +
         '</label>' +
       '</div>';
   }
   list.innerHTML = html;
 
-  // Anteprima foto
+  // Foto: si aggiungono a gruppi (anche più volte) fino a MAX_FOTO, si tolgono con la ×
+  function mostraFoto(i) {
+    var l = fotoAuto[i] || [];
+    document.getElementById('ph-' + i).innerHTML = l.map(function (f, k) {
+      return '<div class="ph" style="background-image:url(' + f._url + ')">' +
+        (k === 0 ? '<span class="ph-main">Principale</span>' : '') +
+        '<button type="button" class="ph-rm" data-car="' + i + '" data-k="' + k + '" aria-label="Togli questa foto">×</button></div>';
+    }).join('');
+    var add = document.getElementById('ph-add-' + i);
+    add.style.display = l.length >= MAX_FOTO ? 'none' : '';
+    add.classList.toggle('more', l.length > 0);
+    add.querySelector('.photo-thumb').textContent = l.length ? '+' : '📸';
+    add.querySelector('.photo-text b').textContent = l.length ? 'Aggiungi altre foto' : (i === 1 ? 'Carica le foto dell\'auto' : 'Aggiungi le foto');
+    add.querySelector('.photo-text span').textContent = l.length ? l.length + ' di ' + MAX_FOTO + ' caricate' : 'Fino a ' + MAX_FOTO + ' foto · JPG o PNG, anche dal telefono';
+  }
   list.addEventListener('change', function (e) {
     if (e.target.type !== 'file') return;
-    var box = e.target.closest('.photo');
-    var file = e.target.files[0];
-    box.classList.toggle('has-file', !!file);
-    box.classList.remove('field-invalid');
-    box.querySelector('.photo-text span').textContent = file ? file.name : 'JPG o PNG, anche dal telefono';
-    box.querySelector('.photo-text b').textContent = file ? 'Foto caricata' : 'Carica la foto dell\'auto';
-    box.querySelector('.photo-thumb').style.backgroundImage = file ? 'url(' + URL.createObjectURL(file) + ')' : '';
+    var i = +e.target.name.split('_')[1];
+    var l = fotoAuto[i] = fotoAuto[i] || [];
+    var nuove = Array.prototype.slice.call(e.target.files).filter(function (f) { return /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name); });
+    var posto = MAX_FOTO - l.length;
+    nuove.slice(0, posto).forEach(function (f) { f._url = URL.createObjectURL(f); l.push(f); });
+    e.target.value = '';                                   // così si può riscegliere la stessa foto
+    e.target.closest('.photo').classList.remove('field-invalid');
+    mostraFoto(i);
+    if (nuove.length > posto) showMsg(2, 'Massimo ' + MAX_FOTO + ' foto per auto: ho tenuto le prime ' + MAX_FOTO + '.');
+  });
+  list.addEventListener('click', function (e) {
+    var b = e.target.closest('.ph-rm');
+    if (!b) return;
+    var i = +b.getAttribute('data-car');
+    fotoAuto[i].splice(+b.getAttribute('data-k'), 1);
+    mostraFoto(i);
   });
 
   // Targa sempre maiuscola
@@ -676,16 +755,106 @@
     }
   });
 
-  function numVeicoli() { return parseInt(form.querySelector('[name="numero_veicoli"]:checked').value, 10); }
+  function numVeicoli() { return perAltri() ? parseInt(form.querySelector('[name="numero_veicoli"]:checked').value, 10) : 1; }
 
+  function mostraVeicoli() {
+    var val = numVeicoli();
+    for (var i = 1; i <= MAX_VEICOLI; i++) {
+      document.getElementById('v-' + i).style.display = (i <= val) ? 'block' : 'none';
+    }
+  }
   form.querySelectorAll('[name="numero_veicoli"]').forEach(function (r) {
-    r.addEventListener('change', function () {
-      var val = numVeicoli();
-      for (var i = 1; i <= MAX_VEICOLI; i++) {
-        document.getElementById('v-' + i).style.display = (i <= val) ? 'block' : 'none';
-      }
-    });
+    r.addEventListener('change', mostraVeicoli);
   });
+
+  // --- Altri piloti: chi si iscrive porta più auto o iscrive anche amici ---
+  // Ogni auto ha UN pilota; le mail arrivano sempre a chi compila il modulo.
+  var MAX_ALTRI = MAX_VEICOLI - 1;
+  var nAltri = 1;
+  var altriList = document.getElementById('altri-list');
+  var htmlAltri = '';
+  for (var p = 1; p <= MAX_ALTRI; p++) {
+    htmlAltri +=
+      '<div class="pilota" id="p-' + p + '"' + (p > 1 ? ' style="display:none"' : '') + '>' +
+        '<div class="pilota-head"><b>Pilota ' + (p + 1) + '</b>' +
+          '<button type="button" class="copia" data-p="' + p + '">Uguale ai miei dati</button>' +
+          (p > 1 ? '<button type="button" class="rm" data-p="' + p + '" aria-label="Togli questa persona">×</button>' : '') +
+        '</div>' +
+        '<div class="grid-2">' +
+          '<label class="fld"><span>Nome<em>*</em></span><input type="text" name="altro_nome_' + p + '" autocomplete="off"></label>' +
+          '<label class="fld"><span>Cognome<em>*</em></span><input type="text" name="altro_cognome_' + p + '" autocomplete="off"></label>' +
+          '<label class="fld full"><span>Telefono<em>*</em></span><input type="tel" name="altro_telefono_' + p + '" inputmode="tel" autocomplete="off"></label>' +
+        '</div>' +
+      '</div>';
+  }
+  altriList.innerHTML = htmlAltri;
+
+  function perAltri() { return document.getElementById('per_altri').checked; }
+  function val(n) { return (form.elements[n] && form.elements[n].value || '').trim(); }
+
+  function aggiornaAltri() {
+    var on = perAltri();
+    document.getElementById('altri').hidden = !on;
+    for (var p = 1; p <= MAX_ALTRI; p++) document.getElementById('p-' + p).style.display = on && p <= nAltri ? 'block' : 'none';
+    // il tasto "togli" solo sull'ultima persona
+    altriList.querySelectorAll('.rm').forEach(function (b) { b.style.display = +b.getAttribute('data-p') === nAltri ? '' : 'none'; });
+    document.getElementById('add-pilota').hidden = nAltri >= MAX_ALTRI;
+    // garage: senza casella si candida 1 sola auto, la propria
+    document.getElementById('count').hidden = !on;
+    document.getElementById('garage-intro').textContent = on ? 'Quante auto vuoi candidare? Per ognuna scegli chi la guida.' : 'Con che auto vieni?';
+    form.querySelectorAll('.guida').forEach(function (g) { g.hidden = !on; });
+    mostraVeicoli();
+  }
+  document.getElementById('per_altri').addEventListener('change', function () {
+    this.closest('.toggle').classList.remove('field-invalid');
+    aggiornaAltri();
+  });
+  document.getElementById('add-pilota').addEventListener('click', function () {
+    if (nAltri >= MAX_ALTRI) return;
+    nAltri++;
+    aggiornaAltri();
+    form.elements['altro_nome_' + nAltri].focus();
+  });
+  altriList.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    var p = +b.getAttribute('data-p');
+    if (b.classList.contains('copia')) {
+      ['nome', 'cognome', 'telefono'].forEach(function (k) {
+        form.elements['altro_' + k + '_' + p].value = val(k);
+        form.elements['altro_' + k + '_' + p].classList.remove('field-invalid');
+      });
+    } else if (b.classList.contains('rm')) {
+      ['nome', 'cognome', 'telefono'].forEach(function (k) { form.elements['altro_' + k + '_' + p].value = ''; });
+      nAltri = Math.max(1, nAltri - 1);
+      aggiornaAltri();
+    }
+  });
+
+  // elenco dei piloti: 0 = chi compila, 1..n = le altre persone
+  function piloti() {
+    var l = [{ nome: val('nome'), cognome: val('cognome'), telefono: val('telefono'), iscritto: true }];
+    if (perAltri()) {
+      for (var p = 1; p <= nAltri; p++) {
+        l.push({ nome: val('altro_nome_' + p), cognome: val('altro_cognome_' + p), telefono: val('altro_telefono_' + p), iscritto: false });
+      }
+    }
+    return l;
+  }
+  // riempie le tendine "Chi guida quest'auto?" (tiene le scelte già fatte)
+  function aggiornaGuida() {
+    var l = piloti();
+    for (var i = 1; i <= MAX_VEICOLI; i++) {
+      var s = form.elements['guida_' + i];
+      var prima = s.value;
+      s.innerHTML = '<option value="">Scegli chi guida</option>' + l.map(function (x, k) {
+        var n = (x.nome + ' ' + x.cognome).trim() || 'Pilota ' + (k + 1);
+        return '<option value="' + k + '">' + (k === 0 ? 'Io · ' : '') + n.replace(/</g, '&lt;') + '</option>';
+      }).join('');
+      s.value = prima !== '' && +prima < l.length ? prima : '';
+    }
+  }
+  aggiornaAltri();
 
   document.getElementById('conoscenza').addEventListener('change', function () {
     document.getElementById('altro-conoscenza-box').style.display = (this.value === 'Altro') ? 'block' : 'none';
@@ -716,8 +885,17 @@
     });
     var email = form.elements.email;
     ok = check(email, /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) && ok;
-    showMsg(1, ok ? '' : 'Mancano dei dati: compila nome, cognome, telefono e un\'email valida.');
-    return ok;
+    var okAltri = true;
+    if (perAltri()) {
+      for (var p = 1; p <= nAltri; p++) {
+        ['altro_nome_', 'altro_cognome_', 'altro_telefono_'].forEach(function (n) {
+          okAltri = check(form.elements[n + p], val(n + p) !== '') && okAltri;
+        });
+      }
+    }
+    showMsg(1, !ok ? 'Mancano dei dati: compila nome, cognome, telefono e un\'email valida.'
+             : !okAltri ? 'Compila nome, cognome e telefono di ogni altro pilota (se è chi guida la tua seconda auto, metti i suoi dati).' : '');
+    return ok && okAltri;
   }
 
   function validaStep2() {
@@ -728,11 +906,27 @@
       var t = form.elements['targa_' + i];
       ok = check(t.closest('.plate'), t.value.trim() !== '') && ok;
     }
-    var foto1 = form.elements.foto_1;
-    ok = check(foto1.closest('.photo'), foto1.files.length > 0) && ok;
+    ok = check(document.getElementById('ph-add-1'), (fotoAuto[1] || []).length > 0) && ok;
     var privacy = form.elements.privacy;
     ok = check(privacy.parentNode, privacy.checked) && ok;
-    showMsg(2, ok ? '' : 'Completa marca, modello e targa di ogni auto, carica la foto del veicolo 1 e accetta il trattamento dei dati.');
+    var msg = ok ? '' : 'Completa marca, modello e targa di ogni auto, carica almeno una foto del veicolo 1 e accetta il trattamento dei dati.';
+
+    // chi guida: ogni auto ha un pilota, ognuno ne guida una sola, e ogni persona aggiunta ne guida una
+    if (perAltri()) {
+      var usati = {}, okGuida = true, doppio = false;
+      for (var j = 1; j <= numVeicoli(); j++) {
+        var s = form.elements['guida_' + j];
+        if (s.value === '') { okGuida = check(s, false) && okGuida; continue; }
+        if (usati[s.value]) { doppio = true; check(s, false); } else check(s, true);
+        usati[s.value] = true;
+      }
+      var l = piloti(), senza = l.filter(function (x, k) { return k > 0 && !usati[k]; });
+      if (!okGuida) msg = msg || 'Scegli chi guida ogni auto.';
+      else if (doppio) msg = msg || 'Ogni persona può guidare una sola auto: scegli un pilota diverso per ciascuna.';
+      else if (senza.length) msg = msg || (senza[0].nome + ' ' + senza[0].cognome).trim() + ' non guida nessuna auto: aggiungi un\'auto per lui/lei oppure toglilo nel passo 1.';
+      ok = ok && okGuida && !doppio && !senza.length;
+    }
+    showMsg(2, msg);
     return ok;
   }
 
@@ -740,6 +934,7 @@
   var steps = document.querySelectorAll('#steps li');
   window.nextStep = function (step) {
     if (step === 2 && !validaStep1()) return;
+    if (step === 2) aggiornaGuida();
     document.getElementById('step-1').classList.toggle('active', step === 1);
     document.getElementById('step-2').classList.toggle('active', step === 2);
     steps[0].className = step === 2 ? 'done' : 'on';
@@ -749,7 +944,7 @@
   };
 
   // --- Riduce la foto prima dell'invio (max 1280px, JPEG) ---
-  function comprimiFoto(file) {
+  function comprimiFoto(file, max) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onerror = reject;
@@ -757,7 +952,7 @@
         var img = new Image();
         img.onerror = function () { reject(new Error('Formato foto non supportato')); };
         img.onload = function () {
-          var max = 1280;
+          max = max || 1280;
           var scale = Math.min(1, max / Math.max(img.width, img.height));
           var canvas = document.createElement('canvas');
           canvas.width = Math.round(img.width * scale);
@@ -790,17 +985,21 @@
     var sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false } });
     var cartella = String(dati.evento || 'evento').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '/' + sbId;
-    var veicoli = dati.veicoli.map(function (v) { return { marca: v.marca, modello: v.modello, targa: v.targa, foto: null }; });
-    var upload = dati.veicoli.map(function (v, i) {
-      if (!v.foto) return Promise.resolve();
-      var path = cartella + '/veicolo-' + (i + 1) + '.jpg';
-      return sb.storage.from('foto-iscrizioni').upload(path, b64aBlob(v.foto), { contentType: 'image/jpeg', upsert: false })
-        .then(function (r) {
-          if (!r.error || /exist|duplicate/i.test(r.error.message)) veicoli[i].foto = path;
-          else console.warn('Supabase foto:', r.error.message);
-        });
+    var veicoli = dati.veicoli.map(function (v) { return { marca: v.marca, modello: v.modello, targa: v.targa, pilota: v.pilota, foto: null, foto_tutte: [] }; });
+    var upload = [];
+    dati.veicoli.forEach(function (v, i) {
+      [v.foto].concat(v.altre_foto || []).forEach(function (b64, k) {
+        if (!b64) return;
+        var path = cartella + '/veicolo-' + (i + 1) + '-' + (k + 1) + '.jpg';
+        upload.push(sb.storage.from('foto-iscrizioni').upload(path, b64aBlob(b64), { contentType: 'image/jpeg', upsert: false })
+          .then(function (r) {
+            if (!r.error || /exist|duplicate/i.test(r.error.message)) veicoli[i].foto_tutte[k] = path;
+            else console.warn('Supabase foto:', r.error.message);
+          }));
+      });
     });
     return Promise.all(upload).then(function () {
+      veicoli.forEach(function (v) { v.foto_tutte = v.foto_tutte.filter(Boolean); v.foto = v.foto_tutte[0] || null; });
       return sb.from('iscrizioni').insert({
         id: sbId,
         evento: dati.evento,
@@ -843,7 +1042,9 @@
     }, 4000);
 
     var n = numVeicoli();
+    var pil = piloti();
     var dati = {
+      per_altri: perAltri(),
       nome: form.elements.nome.value.trim(),
       cognome: form.elements.cognome.value.trim(),
       telefono: form.elements.telefono.value.trim(),
@@ -865,11 +1066,16 @@
           marca: form.elements['marca_' + i].value.trim(),
           modello: form.elements['modello_' + i].value.trim(),
           targa: form.elements['targa_' + i].value.trim().toUpperCase(),
-          foto: null
+          pilota: perAltri() ? pil[+form.elements['guida_' + i].value] : pil[0],   // chi guida quest'auto
+          foto: null,
+          altre_foto: []
         };
         dati.veicoli.push(v);
-        var file = form.elements['foto_' + i].files[0];
-        if (file) promesse.push(comprimiFoto(file).then(function (b64) { v.foto = b64; }));
+        (fotoAuto[i] || []).forEach(function (file, k) {
+          promesse.push(comprimiFoto(file, k === 0 ? 1280 : 1080).then(function (b64) {
+            if (k === 0) v.foto = b64; else v.altre_foto[k - 1] = b64;
+          }));
+        });
       })(i);
     }
 

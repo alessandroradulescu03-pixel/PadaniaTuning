@@ -44,8 +44,16 @@ var COLONNE = [
   'Veicolo 4', 'Targa 4', 'Foto 4',
   'Veicolo 5', 'Targa 5', 'Foto 5',
   'Veicolo 6', 'Targa 6', 'Foto 6',
-  'Modifiche', 'Club', 'Come ci conosce', 'Stato'
+  'Modifiche', 'Club', 'Come ci conosce', 'Stato',
+  'Pilota 1', 'Pilota 2', 'Pilota 3', 'Pilota 4', 'Pilota 5', 'Pilota 6'   // chi guida ogni veicolo (nome, cognome, telefono)
 ];
+
+// "Mario Rossi · 333 1234567" — chi guida il veicolo (se manca, è chi si è iscritto)
+function pilotaDi(v, d) {
+  var p = (v && v.pilota) || { nome: d.nome, cognome: d.cognome, telefono: d.telefono };
+  return [((p.nome || '') + ' ' + (p.cognome || '')).trim(), p.telefono].filter(String).join(' · ');
+}
+function guidaAltro(v) { return !!(v && v.pilota && v.pilota.iscritto === false); }
 
 
 // ---------- RICEZIONE DEL FORM ----------
@@ -72,17 +80,18 @@ function doPost(e) {
     for (var i = 0; i < 6; i++) {
       var v = d.veicoli[i];
       if (!v) { riga.push('', '', ''); continue; }
-      var link = '';
-      if (v.foto) {
-        var nomeFile = [v.targa || 'veicolo' + (i + 1), d.cognome, d.nome].join('_').replace(/[^\w\-]+/g, '_') + '.jpg';
-        var blob = Utilities.newBlob(Utilities.base64Decode(v.foto), 'image/jpeg', nomeFile);
-        link = cartella.createFile(blob).getUrl();
-      }
-      riga.push((v.marca + ' ' + v.modello).trim(), v.targa, link);
+      // fino a 6 foto per auto: la prima è la principale; nella cella i link uno per riga
+      var links = [v.foto].concat(v.altre_foto || []).filter(String).map(function (b64, k) {
+        var nomeFile = [v.targa || 'veicolo' + (i + 1), d.cognome, d.nome, k + 1].join('_').replace(/[^\w\-]+/g, '_') + '.jpg';
+        var blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', nomeFile);
+        return cartella.createFile(blob).getUrl();
+      });
+      riga.push((v.marca + ' ' + v.modello).trim(), v.targa, links.join('\n'));
     }
 
     var conoscenza = d.conoscenza === 'Altro' && d.altro_conoscenza ? 'Altro: ' + d.altro_conoscenza : d.conoscenza;
     riga.push(d.modifiche, d.club, conoscenza, 'Da valutare');
+    for (var j = 0; j < 6; j++) riga.push(d.veicoli[j] ? pilotaDi(d.veicoli[j], d) : '');
     foglio.appendRow(riga);
 
     inviaConferma(d);
@@ -130,15 +139,8 @@ function inviaConferma(d) {
 
   var auto = d.veicoli.map(function (v, i) {
     return '<tr><td class="dm-m dm-l" style="' + td + 'font-size:14px;color:' + M + ';width:90px">Veicolo ' + (i + 1) + '</td>' +
-      '<td class="dm-t dm-l" style="' + td + 'font-size:15px;color:' + T + '"><b>' + esc(v.marca + ' ' + v.modello) + '</b> &middot; ' + esc(v.targa) + '</td></tr>';
-  }).join('');
-
-  var qrs = d.veicoli.map(function (v, i) {
-    var url = 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=' + encodeURIComponent(v.targa || '');
-    return '<div style="margin:0 auto 16px;text-align:center">' +
-      '<img src="' + url + '" width="190" height="190" alt="QR Code veicolo ' + (i + 1) + '" style="display:inline-block;border-radius:12px;border:1px solid ' + L + '">' +
-      (d.veicoli.length > 1 ? '<div class="dm-t" style="margin-top:8px;' + F + 'font-size:18px;font-weight:800;font-style:italic;color:' + T + '">Veicolo ' + (i + 1) + ' &middot; ' + esc(v.marca + ' ' + v.modello) + '</div>' : '') +
-    '</div>';
+      '<td class="dm-t dm-l" style="' + td + 'font-size:15px;color:' + T + '"><b>' + esc(v.marca + ' ' + v.modello) + '</b> &middot; ' + esc(v.targa) +
+        (guidaAltro(v) ? '<br><span class="dm-m" style="font-size:13px;color:' + M + '">Guida ' + esc((v.pilota.nome + ' ' + v.pilota.cognome).trim()) + '</span>' : '') + '</td></tr>';
   }).join('');
 
   var html =
@@ -212,18 +214,8 @@ function inviaConferma(d) {
     '<tr><td style="padding:0 20px">' +
       '<h2 class="dm-t" style="' + h + '">Cosa succede ora</h2>' +
       '<p class="dm-s" style="' + p + '">Questa mail conferma solo che la candidatura è arrivata: <b class="dm-t" style="color:' + T + '">non è ancora una conferma di partecipazione</b>. Lo staff valuterà ogni auto candidata e ti scriverà l\'esito a questo indirizzo.</p>' +
-      '<p class="dm-s" style="' + p + '"><b class="dm-t" style="color:' + T + '">&#9989; Se vieni selezionato:</b> accedi all\'area espositiva e ricevi le indicazioni per ingresso e posizionamento.</p>' +
+      '<p class="dm-s" style="' + p + '"><b class="dm-t" style="color:' + T + '">&#9989; Se vieni selezionato:</b> ti mandiamo una seconda mail con il <b class="dm-t" style="color:' + T + '">QR d\'ingresso</b> (uno per ogni auto) e le indicazioni per ingresso e posizionamento.</p>' +
       '<p class="dm-s" style="' + p + '"><b class="dm-t" style="color:' + T + '">&#127937; Se non vieni selezionato:</b> puoi comunque venire come visitatore e vivere il raduno con noi.</p>' +
-    '</td></tr>' +
-
-    '<tr><td style="padding:6px 20px 16px"><div class="dm-l" style="border-top:1px solid ' + L + '"></div></td></tr>' +
-
-    // QR
-    '<tr><td align="center" style="padding:0 20px 4px">' +
-      '<h2 class="dm-t" style="' + h + ';text-align:center">' + (d.veicoli.length > 1 ? 'I tuoi QR d\'ingresso' : 'Il tuo QR d\'ingresso') + '</h2>' +
-      (d.veicoli.length > 1 ? '<p class="dm-s" style="' + p + ';text-align:center">Un QR per ogni auto: all\'ingresso mostra quello dell\'auto con cui entri.</p>' : '') +
-      qrs +
-      '<p class="dm-m" style="' + p + ';font-size:13px;color:' + M + ';text-align:center">Valido per l\'area espositiva solo in caso di selezione.</p>' +
     '</td></tr>' +
 
     // RIEPILOGO
@@ -279,7 +271,8 @@ function provaMail() {
 function inviaNotificaStaff(d, riga) {
   var righe = d.veicoli.map(function (v, i) {
     return 'VEICOLO ' + (i + 1) + ': ' + v.marca + ' ' + v.modello + ' — Targa ' + v.targa +
-      (riga[10 + i * 3] ? '<br>Foto: <a href="' + riga[10 + i * 3] + '">apri</a>' : '');
+      '<br>Guida: ' + esc(pilotaDi(v, d)) + (guidaAltro(v) ? '' : ' (iscritto)') +
+      (riga[10 + i * 3] ? '<br>Foto: ' + String(riga[10 + i * 3]).split('\n').map(function (u, k) { return '<a href="' + u + '">' + (k + 1) + '</a>'; }).join(' · ') : '');
   }).join('<br><br>');
 
   var html =
@@ -315,6 +308,11 @@ function getFoglio() {
     sh.appendRow(COLONNE);
     sh.getRange(1, 1, 1, COLONNE.length).setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff');
     sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < COLONNE.length) {
+    // Foglio creato con la versione precedente: aggiunge in fondo le intestazioni nuove
+    var da = sh.getLastColumn() + 1;
+    sh.getRange(1, da, 1, COLONNE.length - da + 1).setValues([COLONNE.slice(da - 1)])
+      .setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff');
   }
   return sh;
 }
