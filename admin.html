@@ -229,6 +229,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
 .xls-pre { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 .xls-pre button { border: 1px solid var(--line-2); background: var(--panel-2); border-radius: 9px; padding: 7px 11px; font-size: 13px; font-weight: 600; }
 .xls-pre button.app { background: var(--chrome-btn); color: #0a0a0a; border-color: transparent; }
+.xls-app { background: var(--ok-soft); border: 1px solid rgba(53,224,111,.35); border-radius: 12px; padding: 12px; font-size: 13.5px; line-height: 1.45; margin-bottom: 18px; }
+.xls-app[hidden], .xls-f[hidden] { display: none; }
 .xls-f { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-bottom: 18px; max-height: 46vh; overflow-y: auto; }
 .xls-f label { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; cursor: pointer; padding: 5px 0; }
 .xls-f label small { display: block; color: var(--muted); font-size: 11.5px; }
@@ -1145,6 +1147,24 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     return [h].concat(rows);
   }
 
+  // Formato per l'app check-in: UNA RIGA PER PILOTA (stesso formato che l'app scarica da sola)
+  function righePerApp(list) {
+    var aoa = [['Codice', 'Gruppo', 'Nome', 'Cognome', 'Telefono', 'Stato', 'Veicolo', 'Targa', 'Con', 'Club', 'Note']];
+    list.forEach(function (r) {
+      var v = cars(r).length ? cars(r) : [{}];
+      var mio = v.findIndex(function (x) { return x.pilota && x.pilota.iscritto !== false; });
+      if (mio < 0) mio = 0;
+      v.forEach(function (x, i) {
+        var altro = i !== mio && x.pilota && (x.pilota.nome || x.pilota.cognome) && x.pilota.iscritto === false;
+        var p = altro ? x.pilota : r;
+        aoa.push([r.codice ? r.codice + '-' + (i + 1) : '', r.codice || '', p.nome || '', p.cognome || '', p.telefono || '', r.stato || '',
+          [x.marca, x.modello].filter(Boolean).join(' '), String(x.targa || '').toUpperCase(),
+          altro ? fullName(r) : '', r.club || '', i === mio ? r.note_admin || '' : '']);
+      });
+    });
+    return aoa;
+  }
+
   function apriExcel(ids) {
     var list = ids ? all.filter(function (r) { return ids.indexOf(r.id) >= 0; }) : view.slice();
     if (!list.length) { toast('Nessuna iscrizione da esportare', true); return; }
@@ -1160,25 +1180,29 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
                                      : '<b>' + list.length + '</b> iscrizioni ' + tabNome + ($('q').value.trim() ? ' (con la ricerca attuale)' : '')) +
         ' · ' + esc(evento || 'tutti gli eventi') + '</div>' +
       '<div class="xls-pre"><button class="app" data-pre="app">📲 Per l\'app check-in</button><button data-pre="tutti">Tutti i campi</button><button data-pre="nessuno">Nessuno</button></div>' +
+      '<div class="xls-app" hidden>📲 <b>Formato per l\'app check-in</b>: una riga per ogni pilota, con il suo QR e il gruppo (chi si è iscritto fa entrare anche chi porta). Le colonne sono fisse.</div>' +
       '<div class="xls-f">' + XLS_F.map(function (f) {
         return '<label><input type="checkbox" class="ck" value="' + f.k + '"' + (scelti.indexOf(f.k) >= 0 ? ' checked' : '') + '><span>' + f.l + (f.d ? '<small>' + f.d + '</small>' : '') + '</span></label>';
       }).join('') + '</div>' +
       '<div class="row-btn"><button data-a="0">Annulla</button><button class="go safe" data-a="1">⬇ Scarica Excel</button></div></div>';
     var boxes = function () { return Array.from(m.querySelectorAll('.xls-f input')); };
+    var perApp = false;
+    var modoApp = function (on) { perApp = on; m.querySelector('.xls-app').hidden = !on; m.querySelector('.xls-f').hidden = on; };
     m.addEventListener('click', async function (e) {
       var pre = e.target.getAttribute('data-pre');
-      if (pre) { var set = pre === 'app' ? XLS_APP : pre === 'tutti' ? XLS_TUTTI : []; boxes().forEach(function (b) { b.checked = set.indexOf(b.value) >= 0; }); return; }
+      if (pre === 'app') { modoApp(true); return; }
+      if (pre) { modoApp(false); var set = pre === 'tutti' ? XLS_TUTTI : []; boxes().forEach(function (b) { b.checked = set.indexOf(b.value) >= 0; }); return; }
       var a = e.target.getAttribute('data-a');
       if (e.target === m || a === '0') { m.remove(); return; }
       if (a !== '1') return;
       var sel = boxes().filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
-      if (!sel.length) { toast('Scegli almeno un campo', true); return; }
-      try { localStorage.setItem('pt_admin_xls', JSON.stringify(sel)); } catch (err) {}
+      if (!perApp && !sel.length) { toast('Scegli almeno un campo', true); return; }
+      if (!perApp) { try { localStorage.setItem('pt_admin_xls', JSON.stringify(sel)); } catch (err) {} }
       e.target.disabled = true; e.target.textContent = 'Preparo…';
       try {
         await caricaXLSX();
         list.sort(function (a, b) { return (a.cognome || '').localeCompare(b.cognome || '', 'it') || (a.nome || '').localeCompare(b.nome || '', 'it'); });
-        var aoa = righeExcel(list, sel);
+        var aoa = perApp ? righePerApp(list) : righeExcel(list, sel);
         var ws = XLSX.utils.aoa_to_sheet(aoa);
         ws['!cols'] = aoa[0].map(function (h, c) {
           var w = aoa.reduce(function (m, row) { return Math.max(m, String(row[c] || '').length); }, h.length);
@@ -1189,7 +1213,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
         XLSX.utils.book_append_sheet(wb, ws, 'Iscrizioni');
         var nomeEv = (evento || 'tutti-gli-eventi').split(' — ')[0].replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-');
         var oggi = new Date().toISOString().slice(0, 10);
-        XLSX.writeFile(wb, 'Iscrizioni-' + nomeEv + '-' + (ids ? 'spuntate' : tabNome.replace(/\s+/g, '-')) + '-' + oggi + '.xlsx');
+        XLSX.writeFile(wb, (perApp ? 'App-checkin-' : 'Iscrizioni-') + nomeEv + '-' + (ids ? 'spuntate' : tabNome.replace(/\s+/g, '-')) + '-' + oggi + '.xlsx');
         m.remove();
         toast('Excel scaricato ✓ (' + list.length + ' righe)');
       } catch (err) {
@@ -1481,7 +1505,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     $('pv-next').disabled = i < 0 || i >= list.length - 1;
     if (!r) {
       $('pv-name').textContent = 'Anteprima'; $('pv-mail').textContent = ''; $('pv-subj').textContent = '';
-      $('pv-frame').srcdoc = '<p style="font-family:Arial;color:#888;text-align:center;margin-top:80px">Nessun destinatario</p>';
+      mostraAnteprima('<p style="font-family:Arial;color:#888;text-align:center;margin-top:80px">Nessun destinatario</p>');
       return;
     }
     var m = buildMail(r, tpl);
@@ -1489,8 +1513,24 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     $('pv-mail').textContent = r.email || '';
     $('pv-subj').textContent = m.subject;
     $('pv-warn').textContent = tpl.box_qr && !r.codice ? '⚠️ Questo iscritto non ha ancora il codice d\'ingresso: lancia lo script SQL 04 su Supabase.' : '';
-    $('pv-frame').srcdoc = m.html;
+    mostraAnteprima(m.html);
   }
+  // Aggiorna l'anteprima SENZA ricaricarla: cambia solo il contenuto della mail,
+  // così resta nel punto dove stai guardando mentre scrivi o passi da un iscritto all'altro.
+  function mostraAnteprima(html) {
+    var f = $('pv-frame'), d = f.contentDocument;
+    if (f._pronta && d && d.body) {
+      var nuovo = new DOMParser().parseFromString(html, 'text/html');
+      d.body.className = nuovo.body.className;
+      d.body.setAttribute('style', nuovo.body.getAttribute('style') || '');
+      d.body.innerHTML = nuovo.body.innerHTML;
+      return;
+    }
+    f._pronta = false;
+    f.onload = function () { f._pronta = true; };
+    f.srcdoc = html;
+  }
+
   function pvStep(d) {
     var list = mvList(), i = list.findIndex(function (x) { return x.id === mvCur; });
     if (list[i + d]) { mvCur = list[i + d].id; mvRender(); }
