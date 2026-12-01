@@ -5,13 +5,14 @@
    ========================================================= */
 window.PT_CONFIG = {
 
-    // Database Supabase (stesso progetto dell'app check-in): le iscrizioni del form
-    // finiscono anche qui e si gestiscono da admin.html. Chiave PUBBLICA: può stare nel codice.
+    // Database Supabase (stesso progetto dell'app check-in): qui finiscono le iscrizioni
+    // del form (dati, foto, mail di conferma) e si gestiscono da admin.html.
+    // Chiave PUBBLICA: può stare nel codice.
     SUPABASE_URL: 'https://hsopppqfqetojkkglyns.supabase.co',
     SUPABASE_KEY: 'sb_publishable_v47ryZ33cUmqPqQM1sPu-Q_ry4hZvLO',
 
-    // Indirizzo dello script Google che salva le iscrizioni e manda le mail.
-    // Lo ottieni seguendo il file google-apps-script/ISTRUZIONI.md
+    // VECCHIO script Google delle iscrizioni: il sito NON lo usa più (iscrizioni, foto e mail
+    // ora passano da Supabase). Lasciato solo come riferimento, si può cancellare.
     SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbweHwQuH_P4cblhQDbDnI6Ri86qSEqwWyMSCgTRZJ3yFjr5KV_0Q8NpHRUUOVoqZTrjug/exec',
 
     // Indirizzo dello script Google dello SHOP (catalogo, pagamenti Stripe, ordini).

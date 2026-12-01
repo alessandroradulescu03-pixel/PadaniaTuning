@@ -6,7 +6,7 @@
 <title>Iscrizione evento — Padania Tuning</title>
 <link rel="icon" href="assets/img/logo.jpg">
 <link rel="stylesheet" href="assets/css/site.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800;1,900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -966,8 +966,11 @@
     });
   }
 
-  // --- Copia su Supabase (per l'area admin). Se non risponde, il form va avanti lo stesso ---
-  var sbId = null, sbFatto = false;
+  // --- Salvataggio su Supabase: dati, foto e mail di conferma ---
+  // Se si riprova dopo un errore si usa lo stesso id: niente doppioni.
+  var sbId = null, fatti = {}, iscrizioneSalvata = false;
+  var sb = (window.supabase && CFG.SUPABASE_URL && CFG.SUPABASE_KEY)
+    ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false } }) : null;
   function nuovoId() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
@@ -979,27 +982,37 @@
     for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
     return new Blob([arr], { type: 'image/jpeg' });
   }
-  function salvaSupabase(dati) {
-    if (sbFatto || !window.supabase || !CFG.SUPABASE_URL || !CFG.SUPABASE_KEY) return Promise.resolve();
-    sbId = sbId || nuovoId();   // stesso id se si riprova: niente doppioni
-    var sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false } });
-    var cartella = String(dati.evento || 'evento').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  function salvaIscrizione(dati) {
+    if (!sb) return Promise.reject(new Error('Supabase non raggiungibile'));
+    sbId = sbId || nuovoId();
+    var cartella = String(dati.evento || 'evento').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '/' + sbId;
     var veicoli = dati.veicoli.map(function (v) { return { marca: v.marca, modello: v.modello, targa: v.targa, pilota: v.pilota, foto: null, foto_tutte: [] }; });
-    var upload = [];
+
+    // 1. foto (una alla volta per non intasare la rete del telefono; quelle già caricate si saltano)
+    var lavori = [];
     dati.veicoli.forEach(function (v, i) {
       [v.foto].concat(v.altre_foto || []).forEach(function (b64, k) {
-        if (!b64) return;
-        var path = cartella + '/veicolo-' + (i + 1) + '-' + (k + 1) + '.jpg';
-        upload.push(sb.storage.from('foto-iscrizioni').upload(path, b64aBlob(b64), { contentType: 'image/jpeg', upsert: false })
-          .then(function (r) {
-            if (!r.error || /exist|duplicate/i.test(r.error.message)) veicoli[i].foto_tutte[k] = path;
-            else console.warn('Supabase foto:', r.error.message);
-          }));
+        if (b64) lavori.push({ i: i, k: k, b64: b64, path: cartella + '/veicolo-' + (i + 1) + '-' + (k + 1) + '.jpg' });
       });
     });
-    return Promise.all(upload).then(function () {
+    var catena = Promise.resolve();
+    lavori.forEach(function (l) {
+      catena = catena.then(function () {
+        if (fatti[l.path]) return;
+        return sb.storage.from('foto-iscrizioni').upload(l.path, b64aBlob(l.b64), { contentType: 'image/jpeg', upsert: false })
+          .then(function (r) {
+            if (r.error && !/exist|duplicate/i.test(r.error.message)) throw new Error('Foto non caricata: ' + r.error.message);
+            fatti[l.path] = true;
+          });
+      });
+    });
+
+    // 2. iscrizione
+    return catena.then(function () {
+      lavori.forEach(function (l) { veicoli[l.i].foto_tutte[l.k] = l.path; });
       veicoli.forEach(function (v) { v.foto_tutte = v.foto_tutte.filter(Boolean); v.foto = v.foto_tutte[0] || null; });
+      if (iscrizioneSalvata) return;
       return sb.from('iscrizioni').insert({
         id: sbId,
         evento: dati.evento,
@@ -1009,11 +1022,16 @@
         veicoli: veicoli,
         modifiche: dati.modifiche, club: dati.club,
         conoscenza: dati.conoscenza === 'Altro' && dati.altro_conoscenza ? 'Altro: ' + dati.altro_conoscenza : dati.conoscenza
+      }).then(function (r) {
+        if (r.error && !/duplicate/i.test(r.error.message)) throw new Error(r.error.message);
+        iscrizioneSalvata = true;
       });
-    }).then(function (r) {
-      if (!r.error || /duplicate/i.test(r.error.message)) sbFatto = true;
-      else console.warn('Supabase iscrizione:', r.error.message);
-    }).catch(function (e) { console.warn('Supabase:', e); });
+    }).then(function () {
+      // 3. mail di conferma all'iscritto + notifica allo staff (se non parte, l'iscrizione resta valida)
+      return entro(12000, sb.functions.invoke('conferma-iscrizione', { body: { id: sbId } })
+        .then(function (r) { if (r.error) console.warn('Mail di conferma:', r.error.message); })
+        .catch(function (e) { console.warn('Mail di conferma:', e); }));
+    });
   }
   function entro(ms, p) { return Promise.race([p, new Promise(function (ok) { setTimeout(ok, ms); })]); }
 
@@ -1023,8 +1041,8 @@
     if (!validaStep2()) return;
     if (form.elements.sito_web.value) return; // spam
 
-    if (!CFG.SCRIPT_URL || CFG.SCRIPT_URL.indexOf('INCOLLA') === 0) {
-      showMsg(2, 'Il modulo non è ancora collegato: manca SCRIPT_URL in assets/js/config.js.');
+    if (!sb) {
+      showMsg(2, 'Il modulo non riesce a collegarsi. Controlla la connessione e ricarica la pagina.');
       return;
     }
 
@@ -1033,7 +1051,7 @@
     showMsg(2, '');
 
     // Messaggi di avanzamento: l'invio può richiedere 10-20 secondi
-    var fasi = ['Preparo le foto…', 'Invio la candidatura…', 'Salvo i dati del garage…', 'Quasi fatto, non chiudere la pagina…'];
+    var fasi = ['Preparo le foto…', 'Carico le foto…', 'Salvo i dati del garage…', 'Quasi fatto, non chiudere la pagina…'];
     var fase = 0;
     btn.textContent = fasi[0];
     var timerFasi = setInterval(function () {
@@ -1079,25 +1097,13 @@
       })(i);
     }
 
-    var copiaSb = Promise.resolve();
     Promise.all(promesse)
+      .then(function () { return salvaIscrizione(dati); })
       .then(function () {
-        copiaSb = salvaSupabase(dati);
-        return fetch(CFG.SCRIPT_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(dati)
-        });
-      })
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        if (!res || !res.ok) throw new Error(res && res.error ? res.error : 'Errore sconosciuto');
-        return entro(8000, copiaSb).then(function () {
-          clearInterval(timerFasi);
-          // la pagina di conferma mostra lo stato della candidatura (selezione + mail)
-          if (sbFatto) { try { localStorage.setItem('pt_candidatura', sbId); } catch (e) {} }
-          location.href = 'conferma.html' + (sbFatto ? '?c=' + sbId : '');
-        });
+        clearInterval(timerFasi);
+        // la pagina di conferma mostra lo stato della candidatura (selezione + mail)
+        try { localStorage.setItem('pt_candidatura', sbId); } catch (e) {}
+        location.href = 'conferma.html?c=' + sbId;
       })
       .catch(function (err) {
         clearInterval(timerFasi);
