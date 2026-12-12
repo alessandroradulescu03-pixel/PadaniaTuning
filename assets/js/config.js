@@ -48,5 +48,35 @@ window.PT_CONFIG = {
             'Ingresso €10',
             'Raduno di domenica pomeriggio'
         ]
+    },
+
+    /* ---------------------------------------------------------
+       EVENTO BENEFICENZA (a pagamento con bonifico) → beneficenza.html
+       ⚠️ Gli stessi dati vanno anche su Supabase: supabase/08_beneficenza_bonifico.sql
+          (chiave 'evento_beneficenza'): da lì partono le mail e si calcola l'importo.
+       --------------------------------------------------------- */
+    CHIUSURA_BENEFICENZA: '2027-05-03T23:59:00+02:00',   // una settimana prima: il bonifico deve fare in tempo ad arrivare
+
+    EVENTO_BENEFICENZA: {
+        nome: 'Padania Tuning Beneficenza',
+        luogo: 'Covo (BG)',
+        indirizzo: 'Via Giacomo Gregis 46, 24050 Covo (BG)',
+        data: 'Lunedì 10 Maggio 2027',
+        orarioRaduno: 'dalle 13:30 alle 18:30',
+        orarioSerata: '',
+        quota: 10,                 // € per ogni auto (solo da mostrare: l'importo vero lo calcola Supabase)
+        ente: '',                  // a chi vanno i soldi, es. 'Croce Rossa di Bergamo' ('' = non mostrato)
+        vantaggi: [
+            'Quota €10 ad auto',
+            'Tutto il ricavato in beneficenza',
+            'Raduno benefico'
+        ]
+    },
+
+    // Dati per il bonifico (mostrati dopo l'iscrizione e nella mail)
+    BONIFICO: {
+        intestatario: 'Italian Motors Events S.N.C.',
+        iban: 'IT00X0000000000000000000000',   // ⚠️ METTI L'IBAN VERO
+        banca: ''
     }
 };

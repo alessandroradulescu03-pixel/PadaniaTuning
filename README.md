@@ -10,6 +10,7 @@ Sito ufficiale Padania Tuning, statico e ospitato gratis su GitHub Pages.
 | `galleria.html` | Galleria foto degli eventi (link Google Drive) |
 | `eventi.html` | Sezione eventi con countdown |
 | `qi.html` | Form di iscrizione evento Qi Clubbing |
+| `beneficenza.html` | Form evento beneficenza a pagamento (bonifico) |
 | `collaborazioni.html` | Eventi in collaborazione |
 | `conferma.html` | Pagina dopo l'invio del form |
 | `shop.html` | Shop vetrina (magliette, felpe, accessori) |
@@ -18,6 +19,7 @@ Sito ufficiale Padania Tuning, statico e ospitato gratis su GitHub Pages.
 ## Dove si modifica cosa
 - **Menu e footer** (tutte le pagine): `assets/js/site.js`
 - **Data, luogo, orari evento e chiusura iscrizioni**: `assets/js/config.js`
+- **Evento beneficenza (data, quota, IBAN)**: `EVENTO_BENEFICENZA` e `BONIFICO` in `assets/js/config.js` + `supabase/08_beneficenza_bonifico.sql`
 - **Prodotti dello shop**: lista `PRODOTTI` in `shop.html`
 - **Foto della galleria**: lista `EVENTS` in `galleria.html`
 - **Immagini**: `assets/img/`

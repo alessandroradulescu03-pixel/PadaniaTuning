@@ -218,6 +218,27 @@
 .btn-ghost:hover { border-color: rgba(255, 255, 255, 0.4); }
 .btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
+/* ---------- BONIFICO (evento beneficenza) ---------- */
+.pay { margin-top: 22px; padding: 20px 18px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); }
+.pay[hidden], .pay-row[hidden] { display: none; }
+.pay h2 { margin: 0 0 4px; font-family: var(--cond); font-style: italic; font-weight: 900; font-size: 26px; text-transform: uppercase; }
+.pay > p { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.pay > p b { color: var(--text); }
+.pay-amount { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+.pay-amount span { color: var(--muted); font-size: 14px; }
+.pay-amount b { font-family: var(--cond); font-style: italic; font-weight: 900; font-size: 38px; line-height: 1; }
+.pay-row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pay-row:last-of-type { border-bottom: 0; }
+.pay-row div { flex: 1; min-width: 0; }
+.pay-row small { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+.pay-row b { display: block; font-size: 15.5px; overflow-wrap: anywhere; }
+.pay-row .mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 14.5px; letter-spacing: .3px; }
+.copy { flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.18); background: none; color: var(--text); border-radius: 10px; padding: 8px 12px; font: 600 13px var(--body); cursor: pointer; min-width: 74px; }
+.copy.ok { border-color: var(--green); color: var(--green); }
+.pay-note { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--pink-soft); color: #d6d0da; font-size: 13.5px; line-height: 1.5; }
+.pay-note b { color: #fff; }
+@media (max-width: 420px) { .pay { padding: 18px 14px; } .pay-amount b { font-size: 32px; } }
+
 .rules { text-align: center; margin-top: 16px; font-size: 13px; color: var(--muted); }
 .rules a { color: var(--pink); font-weight: 700; }
 
@@ -265,6 +286,17 @@
     </div>
   </section>
 
+  <section class="pay" id="pay" hidden aria-label="Dati per il bonifico">
+    <h2>Completa il bonifico</h2>
+    <p>Fai un bonifico con questi dati e <b>usa esattamente questa causale</b>: così capiamo subito che il pagamento è tuo.</p>
+    <div class="pay-amount"><span>Importo</span><b id="pay-imp">—</b></div>
+    <div class="pay-row"><div><small>Intestatario</small><b id="pay-int"></b></div><button class="copy" data-copy="pay-int">Copia</button></div>
+    <div class="pay-row"><div><small>IBAN</small><b class="mono" id="pay-iban"></b></div><button class="copy" data-copy="pay-iban">Copia</button></div>
+    <div class="pay-row" id="pay-banca-row" hidden><div><small>Banca</small><b id="pay-banca"></b></div></div>
+    <div class="pay-row"><div><small>Causale</small><b id="pay-caus">—</b></div><button class="copy" data-copy="pay-caus">Copia</button></div>
+    <div class="pay-note">⏳ <b>Non sei ancora iscritto:</b> l'iscrizione è confermata quando il bonifico arriva sul nostro conto (1-2 giorni lavorativi, subito se usi il <b>bonifico istantaneo</b>). Ti abbiamo mandato questi dati anche via mail.</div>
+  </section>
+
   <section class="next">
     <h2>Cosa succede ora</h2>
     <ol class="timeline">
@@ -295,8 +327,43 @@
 /* ---------- STATO DELLA CANDIDATURA (si aggiorna da solo quando lo staff decide) ---------- */
 (function () {
   var CFG = window.PT_CONFIG || {};
-  var id = new URLSearchParams(location.search).get('c');
-  try { if (id) localStorage.setItem('pt_candidatura', id); else id = localStorage.getItem('pt_candidatura'); } catch (e) {}
+  var qs = new URLSearchParams(location.search);
+  var BENEF = qs.get('ev') === 'beneficenza';
+  var LS = BENEF ? 'pt_beneficenza' : 'pt_candidatura';
+  var id = qs.get('c');
+  try { if (id) localStorage.setItem(LS, id); else id = localStorage.getItem(LS); } catch (e) {}
+
+  // --- Evento beneficenza: testi del pagamento con bonifico ---
+  var euro = function (n) { return '€ ' + Number(n || 0).toFixed(2).replace('.', ','); };
+  var setTxt = function (i, t) { document.getElementById(i).textContent = t; };
+  if (BENEF) {
+    var B = CFG.BONIFICO || {};
+    document.querySelector('.pass-title').innerHTML = '<span>Iscrizione</span><span class="stroke">Ricevuta</span>';
+    document.querySelector('.pass-sub').textContent = 'Grazie! Ultimo passo: il bonifico. Appena lo riceviamo ti mandiamo la mail di conferma con il QR d\'ingresso.';
+    document.querySelector('.pass').setAttribute('aria-label', 'Iscrizione ricevuta');
+    document.getElementById('pay').hidden = false;
+    setTxt('pay-int', B.intestatario || '');
+    setTxt('pay-iban', String(B.iban || '').replace(/\s/g, '').toUpperCase().replace(/(.{4})/g, '$1 ').trim());
+    if (B.banca) { setTxt('pay-banca', B.banca); document.getElementById('pay-banca-row').hidden = false; }
+    var tl = document.querySelectorAll('.timeline li');
+    tl[0].querySelector('b').textContent = 'Iscrizione inviata';
+    tl[0].querySelector('span').textContent = 'Abbiamo ricevuto i tuoi dati e le foto.';
+    tl[1].querySelector('b').textContent = 'Bonifico';
+    tl[1].querySelector('span').textContent = 'Fai il bonifico con i dati qui sopra: controlliamo il conto ogni giorno.';
+    tl[2].querySelector('b').textContent = 'Conferma via email';
+    tl[2].querySelector('span').textContent = 'Appena arriva il pagamento ricevi la mail di conferma con il QR d\'ingresso (uno per ogni auto).';
+    document.querySelector('.mailnote span:last-child').innerHTML = 'Non trovi la mail? Controlla la cartella <b>Spam / Posta indesiderata</b> e segnala che non è spam: così riceverai anche la conferma.';
+    document.querySelector('.rules').hidden = true;
+
+    document.getElementById('pay').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-copy]');
+      if (!b) return;
+      var t = document.getElementById(b.getAttribute('data-copy')).textContent.trim();
+      if (b.getAttribute('data-copy') === 'pay-iban') t = t.replace(/\s/g, '');
+      var fatto = function () { b.textContent = 'Copiato ✓'; b.classList.add('ok'); setTimeout(function () { b.textContent = 'Copia'; b.classList.remove('ok'); }, 1800); };
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(fatto, function () {}); else fatto();
+    });
+  }
   if (!id || !/^[0-9a-f-]{36}$/i.test(id) || !window.supabase || !CFG.SUPABASE_URL) return;
   var sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { persistSession: false } });
 
@@ -308,6 +375,18 @@
   }
   function mostra(s) {
     if (!s) return;
+    if (BENEF && s.pagamento) {
+      if (s.importo != null) setTxt('pay-imp', euro(s.importo));
+      if (s.causale) setTxt('pay-caus', s.causale);
+      if (s.pagamento === 'Pagato') {
+        document.getElementById('pay').hidden = true;
+        document.querySelector('.pass-sub').textContent = 'Pagamento ricevuto: sei iscritto! Grazie, tutto il ricavato va in beneficenza. 💛';
+        set('tl-sel', 'done', 'Pagamento ricevuto ✓', 'Il tuo bonifico è arrivato: la tua iscrizione è confermata.');
+        if (s.mail) set('tl-mail', 'done', 'Conferma inviata via email', 'Controlla la posta (anche Spam): dentro trovi il QR d\'ingresso.');
+        else set('tl-mail', 'now', 'Conferma in arrivo via email', 'Stiamo preparando la mail con il QR d\'ingresso.');
+      }
+      return;
+    }
     if (s.stato === 'Selezionato') {
       set('tl-sel', 'done', 'Sei stato selezionato! 🎉', 'La tua auto entra nell\'area espositiva.');
       if (s.mail) set('tl-mail', 'done', 'Esito inviato via email', 'Controlla la posta (anche Spam): dentro trovi il QR d\'ingresso e le istruzioni per il posizionamento.');
@@ -328,7 +407,8 @@
 </script>
 <script>
 (function () {
-  var EV = window.PT_CONFIG.EVENTO;
+  var CFG = window.PT_CONFIG;
+  var EV = (new URLSearchParams(location.search).get('ev') === 'beneficenza' && CFG.EVENTO_BENEFICENZA) || CFG.EVENTO;
   var m = EV.data.match(/(\d{1,2})\s+(\w+)\s+(\d{4})/);
   var giorno = EV.data.split(' ')[0];
   document.getElementById('passDate').innerHTML = m

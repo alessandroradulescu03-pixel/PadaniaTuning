@@ -15,6 +15,9 @@
 //   MAIL_REPLY_TO   (facoltativo)   dove arrivano le risposte degli iscritti
 //   MAIL_STAFF      (facoltativo)   chi riceve la notifica di ogni iscrizione
 //  Dati dell'evento (data, luogo, orari, tema natalizio): tabella config, chiave 'evento'
+//  Eventi a pagamento (beneficenza): chiave 'evento_beneficenza' (con IBAN, quota, ente).
+//  Lì la mail diventa "Iscrizione ricevuta — completa il bonifico": la conferma vera
+//  (con il QR) parte dall'admin con la funzione conferma-pagamento quando arrivano i soldi.
 // =========================================================
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -39,7 +42,9 @@ const EVENTO_BASE = {
   orarioRaduno: '',
   orarioSerata: '',
   vantaggi: [] as string[],
-  natale: false
+  natale: false,
+  ente: '',
+  bonifico: { intestatario: '', iban: '', banca: '' }
 };
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -49,7 +54,11 @@ type Veicolo = { marca?: string; modello?: string; targa?: string; pilota?: Pilo
 type Iscrizione = {
   id: string; created_at: string; evento: string; nome: string; cognome: string; telefono: string; email: string;
   instagram: string; veicoli: Veicolo[]; modifiche: string; club: string; conoscenza: string; mail_conferma: string | null;
+  pagamento?: string; importo?: number | null; causale?: string;
 };
+
+const euro = (n: unknown) => '€ ' + Number(n || 0).toFixed(2).replace('.', ',');
+const ibanBello = (s: string) => String(s || '').replace(/\s/g, '').toUpperCase().replace(/(.{4})/g, '$1 ').trim();
 
 const guidaAltro = (v: Veicolo) => !!(v.pilota && v.pilota.iscritto === false);
 const nomePilota = (v: Veicolo, r: Iscrizione) => {
@@ -79,6 +88,35 @@ function mailConferma(r: Iscrizione, E: typeof EVENTO_BASE) {
     (guidaAltro(v) ? `<br><span class="dm-m" style="font-size:13px;color:${M}">Guida ${esc(nomePilota(v, r))}</span>` : '') + '</td></tr>'
   ).join('');
 
+  const PAGA = r.pagamento === 'In attesa';
+  const B = E.bonifico || EVENTO_BASE.bonifico;
+  const riga = (k: string, v: string, big = false) =>
+    `<tr><td class="dm-m dm-l" style="${td}font-size:14px;color:${M};width:110px">${k}</td>` +
+    `<td class="dm-t dm-l" style="${td}font-size:${big ? 20 : 15}px;color:${T};${big ? F + 'font-weight:900;' : ''}"><b>${v}</b></td></tr>`;
+  const cosaSuccede = PAGA ?
+    '<tr><td style="padding:0 20px">' +
+      `<h2 class="dm-t" style="${h}">Completa il bonifico</h2>` +
+      `<p class="dm-s" style="${p}">Per confermare l'iscrizione fai un bonifico con questi dati. ${b('Usa esattamente questa causale')}: così capiamo subito che il pagamento è tuo.</p>` +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="dm-l" style="${box}"><tr><td style="padding:4px 14px">` +
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' +
+          riga('Importo', euro(r.importo), true) +
+          riga('Intestatario', esc(B.intestatario)) +
+          riga('IBAN', `<span style="font-family:'Courier New',monospace;letter-spacing:.5px">${esc(ibanBello(B.iban))}</span>`) +
+          (B.banca ? riga('Banca', esc(B.banca)) : '') +
+          riga('Causale', esc(r.causale || '')) +
+        '</table></td></tr></table>' +
+      `<p class="dm-s" style="${p};margin-top:14px">${b('&#9203; Non sei ancora iscritto:')} la tua iscrizione è confermata solo quando il bonifico arriva sul nostro conto. Appena lo vediamo ti mandiamo la ${b("mail di conferma con il QR d'ingresso")} (uno per ogni auto).</p>` +
+      `<p class="dm-s" style="${p}">Il bonifico ordinario impiega 1-2 giorni lavorativi: se la tua banca lo permette usa il ${b('bonifico istantaneo')}.</p>` +
+      `<p class="dm-s" style="${p}">${b('&#128155; Tutto il ricavato va in beneficenza' + (E.ente ? ' a ' + esc(E.ente) : '') + '.')} Grazie di cuore!</p>` +
+    '</td></tr>'
+  :
+    '<tr><td style="padding:0 20px">' +
+      `<h2 class="dm-t" style="${h}">Cosa succede ora</h2>` +
+      `<p class="dm-s" style="${p}">Questa mail conferma solo che la candidatura è arrivata: ${b('non è ancora una conferma di partecipazione')}. Lo staff valuterà ogni auto candidata e ti scriverà l'esito a questo indirizzo.</p>` +
+      `<p class="dm-s" style="${p}">${b('&#9989; Se vieni selezionato:')} ti mandiamo una seconda mail con il ${b("QR d'ingresso")} (uno per ogni auto) e le indicazioni per ingresso e posizionamento.</p>` +
+      `<p class="dm-s" style="${p}">${b('&#127937; Se non vieni selezionato:')} puoi comunque venire come visitatore e vivere il raduno con noi.</p>` +
+    '</td></tr>';
+
   const html =
   '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<style>@media (prefers-color-scheme: dark){.dm-bg{background:#121214 !important}.dm-t,.dm-t b{color:#f2f2f4 !important}.dm-s{color:#c9c9d0 !important}.dm-m{color:#9a9aa3 !important}.dm-l{border-color:#2c2c31 !important}.dm-btn{background:#f2f2f4 !important;color:#111114 !important}}</style></head>' +
@@ -98,9 +136,10 @@ function mailConferma(r: Iscrizione, E: typeof EVENTO_BASE) {
     '</tr></table></td></tr>' +
 
     '<tr><td style="padding:24px 20px 4px">' +
-      '<div class="dm-s" style="font-size:13px;font-weight:bold;color:#1f8a4c">&#10003; Candidatura ricevuta</div>' +
+      (PAGA ? '<div class="dm-s" style="font-size:13px;font-weight:bold;color:#b7791f">&#9203; Iscrizione ricevuta &middot; in attesa del bonifico</div>'
+           : '<div class="dm-s" style="font-size:13px;font-weight:bold;color:#1f8a4c">&#10003; Candidatura ricevuta</div>') +
       `<h1 class="dm-t" style="margin:10px 0 0;${F}font-size:40px;line-height:1;font-style:italic;font-weight:900;color:${T};text-transform:uppercase">Ciao ${esc(r.nome)},<br>ci siamo!</h1>` +
-      `<p class="dm-s" style="${p};margin-top:14px">Abbiamo ricevuto la tua candidatura per ${b(esc(E.nome))}${NATALE ? ', il nostro raduno di Natale' : ''}. Lo staff ha i dati del tuo profilo e del tuo garage. ${NATALE ? '&#127876;' : '&#127937;'}</p>` +
+      `<p class="dm-s" style="${p};margin-top:14px">Abbiamo ricevuto ${PAGA ? 'la tua iscrizione' : 'la tua candidatura'} per ${b(esc(E.nome))}${NATALE ? ', il nostro raduno di Natale' : ''}. Lo staff ha i dati del tuo profilo e del tuo garage. ${NATALE ? '&#127876;' : '&#127937;'}</p>` +
     '</td></tr>' +
 
     (E.data || E.luogo ?
@@ -124,12 +163,7 @@ function mailConferma(r: Iscrizione, E: typeof EVENTO_BASE) {
 
     `<tr><td style="padding:16px 20px"><div class="dm-l" style="border-top:1px solid ${L}"></div></td></tr>` +
 
-    '<tr><td style="padding:0 20px">' +
-      `<h2 class="dm-t" style="${h}">Cosa succede ora</h2>` +
-      `<p class="dm-s" style="${p}">Questa mail conferma solo che la candidatura è arrivata: ${b('non è ancora una conferma di partecipazione')}. Lo staff valuterà ogni auto candidata e ti scriverà l'esito a questo indirizzo.</p>` +
-      `<p class="dm-s" style="${p}">${b('&#9989; Se vieni selezionato:')} ti mandiamo una seconda mail con il ${b("QR d'ingresso")} (uno per ogni auto) e le indicazioni per ingresso e posizionamento.</p>` +
-      `<p class="dm-s" style="${p}">${b('&#127937; Se non vieni selezionato:')} puoi comunque venire come visitatore e vivere il raduno con noi.</p>` +
-    '</td></tr>' +
+    cosaSuccede +
 
     '<tr><td style="padding:14px 20px 4px">' +
       `<h2 class="dm-t" style="${h}">Riepilogo</h2>` +
@@ -140,7 +174,7 @@ function mailConferma(r: Iscrizione, E: typeof EVENTO_BASE) {
       '</table></td></tr>' +
 
     '<tr><td style="padding:20px 20px 6px">' +
-      `<p class="dm-s" style="${p}">Grazie per la passione che condividi con noi. In bocca al lupo per la selezione! &#127808;&#128293;${NATALE ? '<br>E intanto buone feste da tutti noi. &#127876;' : ''}</p>` +
+      `<p class="dm-s" style="${p}">Grazie per la passione che condividi con noi. ${PAGA ? 'Ci vediamo al raduno! &#128155;&#127937;' : 'In bocca al lupo per la selezione! &#127808;&#128293;'}${NATALE ? '<br>E intanto buone feste da tutti noi. &#127876;' : ''}</p>` +
       `<p class="dm-t" style="${p};color:${T}">Team Padania Tuning ${NATALE ? '&#127877;' : '&#127937;'}</p>` +
     '</td></tr>' +
     '<tr><td style="padding:8px 20px 22px">' +
@@ -148,20 +182,27 @@ function mailConferma(r: Iscrizione, E: typeof EVENTO_BASE) {
       `<a href="${SITO_URL}" class="dm-t dm-l" style="display:block;text-align:center;margin-top:10px;color:${T};text-decoration:none;font-size:14px;font-weight:bold;padding:12px;border-radius:12px;border:1px solid ${L}">Vai al sito</a>` +
     '</td></tr>' +
     `<tr><td class="dm-m" style="padding:6px 20px 20px;font-size:11px;line-height:1.6;color:${M};text-align:center">` +
-      'Conferma automatica di ricezione della candidatura inviata tramite il sito Padania Tuning. ' +
-      "Non costituisce conferma di selezione o partecipazione all'evento. " +
+      (PAGA ? "Conferma automatica di ricezione dell'iscrizione inviata tramite il sito Padania Tuning. " +
+              "L'iscrizione è valida solo dopo la ricezione del bonifico. "
+            : 'Conferma automatica di ricezione della candidatura inviata tramite il sito Padania Tuning. ' +
+              "Non costituisce conferma di selezione o partecipazione all'evento. ") +
       'Se non hai compilato tu il modulo, ignora questo messaggio.' +
     '</td></tr>' +
   '</table></td></tr></table></body></html>';
 
-  const text = `Ciao ${r.nome}, abbiamo ricevuto la tua candidatura per ${E.nome}.\n` +
-    `Non è ancora una conferma di partecipazione: lo staff valuterà ogni auto e ti scriverà l'esito a questo indirizzo.\n` +
-    `Se vieni selezionato riceverai una seconda mail con il QR d'ingresso.\n\n` +
+  const text = (PAGA
+    ? `Ciao ${r.nome}, abbiamo ricevuto la tua iscrizione per ${E.nome}.\n` +
+      `Per confermarla fai un bonifico di ${euro(r.importo)} a ${B.intestatario}\nIBAN ${ibanBello(B.iban)}${B.banca ? '\nBanca ' + B.banca : ''}\nCausale: ${r.causale}\n` +
+      `Appena arriva il bonifico ti mandiamo la mail di conferma con il QR d'ingresso. Tutto il ricavato va in beneficenza.\n\n`
+    : `Ciao ${r.nome}, abbiamo ricevuto la tua candidatura per ${E.nome}.\n` +
+      `Non è ancora una conferma di partecipazione: lo staff valuterà ogni auto e ti scriverà l'esito a questo indirizzo.\n` +
+      `Se vieni selezionato riceverai una seconda mail con il QR d'ingresso.\n\n`) +
     (r.veicoli || []).map((v, i) => `Veicolo ${i + 1}: ${v.marca || ''} ${v.modello || ''} · ${v.targa || ''}${guidaAltro(v) ? ' · guida ' + nomePilota(v, r) : ''}`).join('\n') +
     `\n\nTeam Padania Tuning\n${INSTAGRAM_URL}`;
 
   return {
-    subject: `${NATALE ? '🎄' : '🏁'} Candidatura ricevuta — ${[E.luogo, E.data].filter(Boolean).join(', ') || E.nome}`,
+    subject: PAGA ? `💛 Iscrizione ricevuta — completa il bonifico · ${E.nome}`
+                  : `${NATALE ? '🎄' : '🏁'} Candidatura ricevuta — ${[E.luogo, E.data].filter(Boolean).join(', ') || E.nome}`,
     html, text
   };
 }
@@ -178,6 +219,7 @@ function mailStaff(r: Iscrizione) {
     `<h2>NUOVA CANDIDATURA — ${esc(r.evento)}</h2>` +
     `<p><b>Nome:</b> ${esc(r.nome)} ${esc(r.cognome)}<br><b>Telefono:</b> ${esc(r.telefono)}<br><b>Email:</b> ${esc(r.email)}<br>` +
     `<b>Instagram:</b> ${esc(r.instagram || '-')}<br><b>Veicoli:</b> ${(r.veicoli || []).length}</p>` +
+    (r.pagamento ? `<p><b>💶 Pagamento:</b> ${esc(r.pagamento)} · ${euro(r.importo)}<br><b>Causale bonifico:</b> ${esc(r.causale || '')}</p>` : '') +
     `<p>${righe}</p>` +
     `<p><b>Modifiche:</b> ${esc(r.modifiche || '-')}<br><b>Club:</b> ${esc(r.club || '-')}<br><b>Come ci conosce:</b> ${esc(r.conoscenza || '-')}</p>` +
     `<p><a href="${SITO_URL}admin.html">🛠️ Apri l'area admin (foto e selezione)</a></p></div>`;
@@ -221,7 +263,7 @@ Deno.serve(async req => {
     return res.ok ? '' : String(j?.message || res.statusText).slice(0, 160);
   };
 
-  const { data: cfg } = await db.from('config').select('value').eq('key', 'evento').maybeSingle();
+  const { data: cfg } = await db.from('config').select('value').eq('key', r.pagamento ? 'evento_beneficenza' : 'evento').maybeSingle();
   const E = { ...EVENTO_BASE, nome: String(r.evento || '').split(' — ')[0] || EVENTO_BASE.nome, ...(cfg?.value || {}) };
 
   // 1. all'iscritto

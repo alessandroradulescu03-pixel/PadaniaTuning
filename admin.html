@@ -243,6 +243,14 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
 .btn-mail em { font-style: normal; font-family: var(--body); font-weight: 600; font-size: 12px; text-transform: none; letter-spacing: 0; background: rgba(0,0,0,.12); border-radius: 20px; padding: 1px 8px; margin-left: 4px; }
 .d-mail { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
 .d-mail small { display: block; color: var(--muted); font-size: 12px; }
+.d-pay { flex-direction: column; align-items: stretch; margin-top: 10px; }
+.d-pay .pay-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.d-pay .pay-top b { font-family: var(--cond); font-size: 22px; font-style: italic; }
+.d-pay .pay-btns { display: flex; gap: 8px; margin-top: 10px; }
+.d-pay .pay-btns button { flex: 1; }
+.d-pay button.lnk { flex: 0 0 auto; background: none; color: var(--muted); border: 1px solid var(--line); }
+.pay-tag { display: inline-block; margin-top: 3px; font-size: 11.5px; font-weight: 700; border-radius: 20px; padding: 1px 7px; background: var(--wait-soft); color: var(--wait); }
+.pay-tag.ok { background: var(--ok-soft); color: var(--ok); }
 .d-mail button { border: 0; border-radius: 10px; padding: 9px 12px; background: var(--chrome-btn); color: #0a0a0a; font-weight: 700; font-size: 13px; white-space: nowrap; }
 
 /* ---------- MAIL DI SELEZIONE ---------- */
@@ -424,6 +432,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     <button class="b-ok" data-bulk="Selezionato">✓ Seleziona</button>
     <button class="b-no" data-bulk="Non selezionato">✕ Scarta</button>
     <button data-bulk="Da valutare">↺ Da valutare</button>
+    <button id="bulk-pay" hidden>💶 Pagato</button>
     <button id="bulk-mail">✉️ Mail</button>
     <button id="bulk-xls">⬇ Excel</button>
     <button class="b-del" id="bulk-del">🗑 Elimina</button>
@@ -667,7 +676,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
   }
 
   function haystack(r) {
-    return norm([r.codice, r.nome, r.cognome, r.email, r.telefono, r.instagram, r.club, r.modifiche, r.note_admin]
+    return norm([r.codice, r.causale, r.nome, r.cognome, r.email, r.telefono, r.instagram, r.club, r.modifiche, r.note_admin]
       .concat(cars(r).map(function (v) { var p = pilota(v, r); return [v.marca, v.modello, v.targa, String(v.targa || '').replace(/\s/g, ''), p.nome, p.cognome, p.telefono].join(' '); })).join(' '));
   }
 
@@ -679,8 +688,17 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     $('n-ok').textContent = c['Selezionato'];
     $('n-no').textContent = c['Non selezionato'];
     $('n-cars').textContent = c.cars;
+    // evento a pagamento (bonifico): "Da valutare" = da pagare, "Selezionati" = pagati
+    var payEv = base.length > 0 && base.every(function (r) { return r.pagamento; });
+    var LBL = payEv ? { 'Da valutare': 'Da pagare', 'Selezionato': 'Pagati', 'Non selezionato': 'Scartati', 'tutti': 'Tutti' }
+                    : { 'Da valutare': 'Da valutare', 'Selezionato': 'Selezionati', 'Non selezionato': 'Scartati', 'tutti': 'Tutti' };
+    $('n-wait').previousElementSibling.textContent = LBL['Da valutare'];
+    $('n-ok').previousElementSibling.textContent = LBL['Selezionato'];
+    $('n-cars').previousElementSibling.textContent = payEv ? 'Auto pagate' : 'Auto selezionate';
+    $('bulk-pay').hidden = !base.some(function (r) { return r.pagamento; });
     document.querySelectorAll('.tab').forEach(function (b) {
       var t = b.getAttribute('data-t');
+      b.firstChild.nodeValue = LBL[t] + ' ';
       b.querySelector('em').textContent = t === 'tutti' ? c.tot : (c[t] || 0);
       b.classList.toggle('on', t === tab);
     });
@@ -733,6 +751,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     return '<span class="badge' + cls + '">' + esc(lbl) + '</span>';
   }
 
+  function euro(n) { return '€' + Number(n || 0).toFixed(2).replace('.', ','); }
+
   function plate(t) { return t ? '<span class="plate"><i>' + esc(String(t).toUpperCase()) + '</i></span>' : ''; }
 
   var IC_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -755,7 +775,9 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
                                : r.instagram ? '@' + esc(r.instagram) : esc(r.telefono || r.email)) + '</small></div>' +
       '<div class="cars">' + (carList || '<span style="color:var(--muted)">—</span>') + '</div>' +
       '<div class="club">' + esc(r.club || '—') + (r.note_admin ? '<small>📝 ' + esc(r.note_admin.slice(0, 40)) + '</small>' : '') + '</div>' +
-      '<div class="date">' + fmtDate(r.created_at) + (r.mail_selezione ? '<small>✉️ mail inviata</small>' : '') + '</div>' +
+      '<div class="date">' + fmtDate(r.created_at) + (r.mail_selezione ? '<small>✉️ mail inviata</small>' : '') +
+        (r.pagamento === 'Pagato' ? '<br><span class="pay-tag ok">💶 Pagato ' + euro(r.importo) + '</span>'
+          : r.pagamento ? '<br><span class="pay-tag">⏳ Da pagare ' + euro(r.importo) + '</span>' : '') + '</div>' +
       '<div class="quick">' +
         '<button class="qb ok' + (r.stato === 'Selezionato' ? ' on' : '') + '" data-q="Selezionato" title="Seleziona">' + IC_OK + '</button>' +
         '<button class="qb no' + (r.stato === 'Non selezionato' ? ' on' : '') + '" data-q="Non selezionato" title="Scarta">' + IC_NO + '</button>' +
@@ -826,6 +848,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     var b = e.target.closest('[data-bulk]');
     if (b) { setState(Array.from(picked), b.getAttribute('data-bulk')); picked.clear(); }
   });
+  $('bulk-pay').addEventListener('click', function () { segnaPagato(Array.from(picked)); });
   $('bulk-clear').addEventListener('click', function () { picked.clear(); render(true); });
   $('bulk-mail').addEventListener('click', function () {
     var ids = Array.from(picked).filter(function (id) { var r = all.find(function (x) { return x.id === id; }); return r && r.stato === 'Selezionato'; });
@@ -944,6 +967,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     var kv = [
       ['Codice ingresso', r.codice ? codiciAuto(r).map(function (q) { return q.code; }).join('  ·  ') : ''],
       ['Modifiche', r.modifiche], ['Club', r.club], ['Ci ha conosciuto', r.conoscenza],
+      ['Importo', r.pagamento ? euro(r.importo) : ''], ['Causale bonifico', r.causale],
+      ['Pagato il', r.pagato_at ? fmtDate(r.pagato_at, true) : ''],
       ['Evento', r.evento], ['Inviata il', fmtDate(r.created_at, true)]
     ].filter(function (p) { return p[1]; }).map(function (p) { return '<dt>' + p[0] + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('');
 
@@ -956,7 +981,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
         '<button class="s-wait' + (r.stato === 'Da valutare' ? ' on' : '') + '" data-st="Da valutare">Da valutare<kbd>V</kbd></button>' +
         '<button class="s-no' + (r.stato === 'Non selezionato' ? ' on' : '') + '" data-st="Non selezionato">✕ Scarta<kbd>N</kbd></button>' +
       '</div>' +
-      (r.stato === 'Selezionato'
+      (r.pagamento ? payBlock(r) : '') +
+      (r.stato === 'Selezionato' && !r.pagamento
         ? '<div class="d-mail"><span>' + (r.mail_selezione ? '✉️ Mail di selezione inviata<small>' + fmtDate(r.mail_selezione, true) + '</small>'
                                                            : 'Mail di selezione<small>' + (r.mail_selezione_err ? '⚠️ ' + esc(r.mail_selezione_err) : 'Non ancora inviata') + '</small>') +
           '</span><button id="d-mail">' + (r.mail_selezione ? 'Rimanda' : 'Scrivi mail') + '</button></div>'
@@ -992,6 +1018,57 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
         });
       });
     }
+  }
+
+  function payBlock(r) {
+    var pagato = r.pagamento === 'Pagato';
+    var mail = r.mail_selezione ? '✉️ Conferma inviata ' + fmtDate(r.mail_selezione, true)
+             : r.mail_selezione_err ? '⚠️ Mail non partita: ' + esc(r.mail_selezione_err) : (pagato ? 'Mail di conferma non ancora inviata' : '');
+    return '<div class="d-mail d-pay"><div class="pay-top"><span>' +
+        (pagato ? '💶 Bonifico ricevuto<small>' + fmtDate(r.pagato_at, true) + (mail ? ' · ' + mail : '') + '</small>'
+                : '⏳ In attesa del bonifico<small>Causale: ' + esc(r.causale || '—') + '</small>') +
+      '</span><b>' + euro(r.importo) + '</b></div><div class="pay-btns">' +
+        (pagato ? '<button id="d-pay">' + (r.mail_selezione ? 'Rimanda conferma' : 'Invia conferma') + '</button><button class="lnk" id="d-unpay">Annulla pagamento</button>'
+                : '<button id="d-pay">✓ Bonifico ricevuto · conferma e invia mail</button>') +
+      '</div></div>';
+  }
+
+  // Bonifico arrivato: pagato + selezionato + mail di conferma con QR (funzione conferma-pagamento)
+  async function segnaPagato(ids) {
+    var lista = all.filter(function (r) { return ids.indexOf(r.id) >= 0 && r.pagamento; });
+    if (!lista.length) { toast('Nessuna iscrizione a pagamento tra quelle scelte', true); return; }
+    var nuovi = lista.filter(function (r) { return r.pagamento !== 'Pagato'; });
+    var ok = await ask(
+      nuovi.length ? (lista.length === 1 ? 'Bonifico ricevuto da ' + fullName(lista[0]) + '?' : 'Bonifico ricevuto da ' + lista.length + ' iscritti?') : 'Rimandare la mail di conferma?',
+      nuovi.length ? 'Controlla prima che i soldi siano davvero arrivati sul conto (importo e causale). L\'iscrizione diventa Pagata e parte la mail di conferma con il QR d\'ingresso.'
+                   : 'L\'iscritto riceve di nuovo la mail di conferma con il QR.',
+      nuovi.length ? 'Sì, conferma' : 'Rimanda', true);
+    if (!ok) return;
+    toast('Invio in corso…');
+    var res = await sb.functions.invoke('conferma-pagamento', { body: { ids: lista.map(function (r) { return r.id; }) } });
+    if (res.error || !res.data || !res.data.ok) { toast('Non riuscito: ' + ((res.data && res.data.error) || (res.error && res.error.message) || 'errore'), true); return; }
+    var errori = 0;
+    res.data.results.forEach(function (x) {
+      var r = all.find(function (y) { return y.id === x.id; });
+      if (!r) return;
+      if (x.pagato_at) { r.pagamento = 'Pagato'; r.pagato_at = x.pagato_at; r.stato = 'Selezionato'; }
+      if (x.mail_at) { r.mail_selezione = x.mail_at; r.mail_selezione_err = null; }
+      if (!x.ok) { errori++; r.mail_selezione_err = x.error || 'Errore'; }
+    });
+    picked.clear();
+    render(true);
+    toast(errori ? errori + ' non riuscite: apri la scheda per vedere l\'errore' : (lista.length === 1 ? 'Pagato ✓ · conferma inviata' : lista.length + ' pagati ✓ · conferme inviate'), !!errori);
+  }
+
+  async function annullaPagato(id) {
+    var r = all.find(function (x) { return x.id === id; });
+    if (!r) return;
+    if (!await ask('Annullare il pagamento?', 'L\'iscrizione torna "Da pagare". La mail di conferma già inviata non si può ritirare.', 'Annulla pagamento')) return;
+    var res = await sb.from('iscrizioni').update({ pagamento: 'In attesa', pagato_at: null, stato: 'Da valutare' }).eq('id', id);
+    if (res.error) { toast('Non salvato: ' + res.error.message, true); return; }
+    r.pagamento = 'In attesa'; r.pagato_at = null; r.stato = 'Da valutare';
+    render(true);
+    toast('Pagamento annullato');
   }
 
   function openDrawer(id) {
@@ -1031,6 +1108,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     }
     if (e.target.id === 'd-del') remove(openId);
     if (e.target.id === 'd-mail') { var id = openId; closeDrawer(); openMail([id]); }
+    if (e.target.id === 'd-pay') segnaPagato([openId]);
+    if (e.target.id === 'd-unpay') annullaPagato(openId);
   });
   $('d-body').addEventListener('input', function (e) {
     if (e.target.id !== 'note') return;
@@ -1094,7 +1173,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     { k: 'note',     l: 'Note interne' },
     { k: 'mail',     l: 'Mail di selezione', d: 'Data di invio' },
     { k: 'data',     l: 'Data iscrizione' },
-    { k: 'evento',   l: 'Evento' }
+    { k: 'evento',   l: 'Evento' },
+    { k: 'pagamento', l: 'Pagamento',       d: 'Stato, importo, causale, data (eventi con bonifico)' }
   ];
   var XLS_APP = ['codice', 'nome', 'telefono', 'stato', 'auto', 'piloti', 'club', 'note'];
   var XLS_TUTTI = XLS_F.map(function (f) { return f.k; });
@@ -1131,6 +1211,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     if (on('mail')) h.push('Mail selezione');
     if (on('data')) h.push('Data iscrizione');
     if (on('evento')) h.push('Evento');
+    if (on('pagamento')) h.push('Pagamento', 'Importo', 'Causale', 'Pagato il');
 
     var rows = list.map(function (r) {
       var v = cars(r), x = [];
@@ -1153,6 +1234,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
       if (on('mail')) x.push(r.mail_selezione ? fmtDate(r.mail_selezione, true) : '');
       if (on('data')) x.push(fmtDate(r.created_at, true));
       if (on('evento')) x.push(r.evento || '');
+      if (on('pagamento')) x.push(r.pagamento || '', r.importo != null ? Number(r.importo) : '', r.causale || '', r.pagato_at ? fmtDate(r.pagato_at, true) : '');
       return x;
     });
     return [h].concat(rows);

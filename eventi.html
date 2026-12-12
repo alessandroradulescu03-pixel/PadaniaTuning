@@ -49,6 +49,8 @@
         .ev-side p { margin: 0; color: var(--soft); font-size: 15px; }
         .ev-side .pt-btn { width: 100%; }
 
+        .ev-cover.ev-charity { background-position: center 65%; }
+
         /* Collaborazioni */
         .collab {
             display: flex;
@@ -106,6 +108,26 @@
             </div>
         </article>
 
+        <article class="pt-pass">
+            <div class="ev-cover ev-charity">
+                <span class="pt-pill"><i></i> Evento benefico</span>
+                <h2 id="bfTitle"></h2>
+            </div>
+            <div class="pt-pass-tear"></div>
+            <div class="ev-body">
+                <div class="ev-info">
+                    <div class="pt-date" id="bfDate"></div>
+                    <div class="pt-where" id="bfWhere"></div>
+                    <ul class="pt-perks" id="bfPerks"></ul>
+                </div>
+                <div class="ev-side">
+                    <p>Iscriviti e paga con bonifico: la conferma ti arriva via mail appena riceviamo i soldi. Chiusura iscrizioni tra</p>
+                    <div class="pt-count" id="bfCount"></div>
+                    <a href="beneficenza.html" class="pt-btn pt-btn-main">Iscrivi la tua auto</a>
+                </div>
+            </div>
+        </article>
+
         <a href="collaborazioni.html" class="pt-card collab">
             <div>
                 <b>Eventi in collaborazione</b>
@@ -126,6 +148,16 @@
     document.getElementById('evWhere').innerHTML = PT.where(EV);
     document.getElementById('evPerks').innerHTML = EV.vantaggi.map(function (v) { return '<li>' + v + '</li>'; }).join('');
     PT.countdown(document.getElementById('evCount'), CFG.CHIUSURA_ISCRIZIONI);
+
+    // Evento beneficenza
+    var BF = CFG.EVENTO_BENEFICENZA;
+    if (BF) {
+        document.getElementById('bfTitle').innerHTML = 'Padania Tuning<br><em>' + BF.nome.replace(/^Padania Tuning\s*/i, '') + '</em>';
+        document.getElementById('bfDate').innerHTML = PT.dateBox(BF.data);
+        document.getElementById('bfWhere').innerHTML = PT.where(BF);
+        document.getElementById('bfPerks').innerHTML = BF.vantaggi.map(function (v) { return '<li>' + v + '</li>'; }).join('');
+        PT.countdown(document.getElementById('bfCount'), CFG.CHIUSURA_BENEFICENZA);
+    }
 </script>
 </body>
 </html>
