@@ -937,8 +937,42 @@
 
   // --- Cambio step ---
   var steps = document.querySelectorAll('#steps li');
+  // una sola iscrizione a persona per evento: prima del garage si chiede al database
+  // (risponde solo sì/no). Se il controllo non riesce (rete, funzione non ancora installata)
+  // si va avanti: il database blocca comunque i doppioni all'invio.
+  var MSG_GIA_ISCRITTO = 'Risulti già iscritto a questo evento con questa email o questo numero di telefono: puoi fare una sola iscrizione per evento. Se devi cambiare qualcosa scrivici su Instagram.';
+  var controllando = false;
+  function giaIscritto() {
+    if (!sb) return Promise.resolve(false);
+    return entro(6000, sb.rpc('gia_iscritto', {
+      p_evento: EV.nome + ' — ' + EV.data,
+      p_email: form.elements.email.value.trim(),
+      p_telefono: form.elements.telefono.value.trim()
+    }).then(function (r) { return !r.error && r.data === true; }, function () { return false; }))
+      .then(function (v) { return v === true; });
+  }
   window.nextStep = function (step) {
     if (step === 2 && !validaStep1()) return;
+    if (step === 2 && !window.__ptVerificato) {
+      if (controllando) return;
+      controllando = true;
+      var b = document.querySelector('#step-1 .btn-main');
+      var testo = b.textContent;
+      b.disabled = true; b.textContent = 'Controllo i tuoi dati…';
+      giaIscritto().then(function (gia) {
+        controllando = false;
+        b.disabled = false; b.textContent = testo;
+        if (gia) {
+          ['email', 'telefono'].forEach(function (n) { form.elements[n].classList.add('field-invalid'); });
+          showMsg(1, MSG_GIA_ISCRITTO);
+          return;
+        }
+        window.__ptVerificato = true;
+        window.nextStep(2);
+        window.__ptVerificato = false;
+      });
+      return;
+    }
     if (step === 2) aggiornaGuida();
     document.getElementById('step-1').classList.toggle('active', step === 1);
     document.getElementById('step-2').classList.toggle('active', step === 2);
@@ -1028,6 +1062,7 @@
         modifiche: dati.modifiche, club: dati.club,
         conoscenza: dati.conoscenza === 'Altro' && dati.altro_conoscenza ? 'Altro: ' + dati.altro_conoscenza : dati.conoscenza
       }).then(function (r) {
+        if (r.error && /GIA_ISCRITTO/.test(r.error.message)) { var e = new Error('GIA_ISCRITTO'); e.giaIscritto = true; throw e; }
         if (r.error && !/duplicate/i.test(r.error.message)) throw new Error(r.error.message);
         iscrizioneSalvata = true;
       });
@@ -1115,7 +1150,7 @@
         console.error(err);
         btn.disabled = false;
         btn.textContent = 'Invia la candidatura';
-        showMsg(2, 'La candidatura non è partita. Controlla la connessione e riprova; se non funziona ancora scrivici su Instagram.');
+        showMsg(2, err && err.giaIscritto ? MSG_GIA_ISCRITTO : 'La candidatura non è partita. Controlla la connessione e riprova; se non funziona ancora scrivici su Instagram.');
       });
   });
 })();
