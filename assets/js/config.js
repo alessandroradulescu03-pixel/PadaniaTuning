@@ -76,7 +76,7 @@ window.PT_CONFIG = {
     // Dati per il bonifico (mostrati dopo l'iscrizione e nella mail)
     BONIFICO: {
         intestatario: 'Italian Motors Events S.N.C.',
-        iban: 'IT00X0000000000000000000000',   // ⚠️ METTI L'IBAN VERO
+        iban: 'IT60J0366901600369041973600',
         banca: ''
     }
 };

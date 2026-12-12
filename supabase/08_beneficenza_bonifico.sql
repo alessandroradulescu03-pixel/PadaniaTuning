@@ -78,7 +78,7 @@ grant  execute on function public.stato_candidatura(uuid) to anon, authenticated
 
 -- Dati dell'evento beneficenza (usati nelle mail).
 -- ⚠️ Tienili uguali a EVENTO_BENEFICENZA e BONIFICO in assets/js/config.js
--- ⚠️ Metti l'IBAN vero prima di aprire le iscrizioni!
+
 insert into public.config (key, value) values ('evento_beneficenza', jsonb_build_object(
   'nome',         'Padania Tuning Beneficenza',
   'luogo',        'Covo (BG)',
@@ -92,7 +92,7 @@ insert into public.config (key, value) values ('evento_beneficenza', jsonb_build
   'ente',         '',
   'bonifico',     jsonb_build_object(
                     'intestatario', 'Italian Motors Events S.N.C.',
-                    'iban',         'IT00X0000000000000000000000',
+                    'iban',         'IT60J0366901600369041973600',
                     'banca',        '')
 ))
 on conflict (key) do update set value = excluded.value, updated_at = now();
