@@ -736,8 +736,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     updateBulk();
     loadThumbs();
     var daInviare = base.filter(function (r) { return r.stato === 'Selezionato' && !r.mail_selezione; }).length;
-    $('mail-btn').hidden = tab !== 'Selezionato' || !c['Selezionato'];
-    $('mail-btn').innerHTML = '✉️ Mail di selezione' + (daInviare ? '<em>' + daInviare + ' da inviare</em>' : '');
+    $('mail-btn').hidden = !evento || !(tab === 'Selezionato' || payEv);
+    $('mail-btn').innerHTML = (payEv ? '✉️ Mail di conferma' : '✉️ Mail di selezione') + (daInviare ? '<em>' + daInviare + ' da inviare</em>' : '');
     if (!$('mv').hidden) mvRender();
     if (openId) {
       var cur = all.find(function (r) { return r.id === openId; });
@@ -772,12 +772,12 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
       '<div class="thumb"' + (first ? ' data-foto="' + esc(first.foto) + '"' : '') + '>' + (v.length > 1 ? '<b>×' + v.length + '</b>' : '') + '</div>' +
       '<div class="who"><b>' + esc(fullName(r)) + '</b><small>' +
         (altriPiloti(r).length ? '+ ' + altriPiloti(r).length + (altriPiloti(r).length === 1 ? ' altro pilota' : ' altri piloti')
-                               : r.instagram ? '@' + esc(r.instagram) : esc(r.telefono || r.email)) + '</small></div>' +
+                               : r.instagram ? '@' + esc(r.instagram) : esc(r.telefono || r.email)) + '</small>' +
+        (r.pagamento === 'Pagato' ? '<span class="pay-tag ok">💶 Pagato ' + euro(r.importo) + '</span>'
+          : r.pagamento ? '<span class="pay-tag">⏳ Da pagare ' + euro(r.importo) + '</span>' : '') + '</div>' +
       '<div class="cars">' + (carList || '<span style="color:var(--muted)">—</span>') + '</div>' +
       '<div class="club">' + esc(r.club || '—') + (r.note_admin ? '<small>📝 ' + esc(r.note_admin.slice(0, 40)) + '</small>' : '') + '</div>' +
-      '<div class="date">' + fmtDate(r.created_at) + (r.mail_selezione ? '<small>✉️ mail inviata</small>' : '') +
-        (r.pagamento === 'Pagato' ? '<br><span class="pay-tag ok">💶 Pagato ' + euro(r.importo) + '</span>'
-          : r.pagamento ? '<br><span class="pay-tag">⏳ Da pagare ' + euro(r.importo) + '</span>' : '') + '</div>' +
+      '<div class="date">' + fmtDate(r.created_at) + (r.mail_selezione ? '<small>✉️ mail inviata</small>' : '') + '</div>' +
       '<div class="quick">' +
         '<button class="qb ok' + (r.stato === 'Selezionato' ? ' on' : '') + '" data-q="Selezionato" title="Seleziona">' + IC_OK + '</button>' +
         '<button class="qb no' + (r.stato === 'Non selezionato' ? ' on' : '') + '" data-q="Non selezionato" title="Scarta">' + IC_NO + '</button>' +
@@ -973,7 +973,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     ].filter(function (p) { return p[1]; }).map(function (p) { return '<dt>' + p[0] + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('');
 
     $('d-body').innerHTML =
-      badge(r.stato) +
+      (r.pagamento === 'Pagato' ? '<span class="badge ok">Pagato</span>'
+        : r.pagamento && r.stato === 'Da valutare' ? '<span class="badge">Da pagare</span>' : badge(r.stato)) +
       '<div class="d-name">' + esc(fullName(r)) + '</div>' +
       '<div class="d-sub">' + v.length + ' auto' + (altriPiloti(r).length ? ' · ' + (altriPiloti(r).length + 1) + ' piloti' : '') + ' · inviata ' + fmtDate(r.created_at, true) + '</div>' +
       '<div class="d-state">' +
@@ -1033,31 +1034,49 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
       '</div></div>';
   }
 
-  // Bonifico arrivato: pagato + selezionato + mail di conferma con QR (funzione conferma-pagamento)
+  // Bonifico arrivato: pagato + selezionato + mail di conferma (modello dell'evento, si modifica da ✉️ Mail)
   async function segnaPagato(ids) {
     var lista = all.filter(function (r) { return ids.indexOf(r.id) >= 0 && r.pagamento; });
     if (!lista.length) { toast('Nessuna iscrizione a pagamento tra quelle scelte', true); return; }
     var nuovi = lista.filter(function (r) { return r.pagamento !== 'Pagato'; });
     var ok = await ask(
       nuovi.length ? (lista.length === 1 ? 'Bonifico ricevuto da ' + fullName(lista[0]) + '?' : 'Bonifico ricevuto da ' + lista.length + ' iscritti?') : 'Rimandare la mail di conferma?',
-      nuovi.length ? 'Controlla prima che i soldi siano davvero arrivati sul conto (importo e causale). L\'iscrizione diventa Pagata e parte la mail di conferma con il QR d\'ingresso.'
+      nuovi.length ? 'Controlla prima che i soldi siano davvero arrivati sul conto (importo e causale). L\'iscrizione diventa Pagata e parte la mail di conferma con il QR d\'ingresso (il testo lo cambi da ✉️ Mail di conferma).'
                    : 'L\'iscritto riceve di nuovo la mail di conferma con il QR.',
       nuovi.length ? 'Sì, conferma' : 'Rimanda', true);
     if (!ok) return;
     toast('Invio in corso…');
-    var res = await sb.functions.invoke('conferma-pagamento', { body: { ids: lista.map(function (r) { return r.id; }) } });
-    if (res.error || !res.data || !res.data.ok) { toast('Non riuscito: ' + ((res.data && res.data.error) || (res.error && res.error.message) || 'errore'), true); return; }
-    var errori = 0;
-    res.data.results.forEach(function (x) {
-      var r = all.find(function (y) { return y.id === x.id; });
-      if (!r) return;
-      if (x.pagato_at) { r.pagamento = 'Pagato'; r.pagato_at = x.pagato_at; r.stato = 'Selezionato'; }
-      if (x.mail_at) { r.mail_selezione = x.mail_at; r.mail_selezione_err = null; }
-      if (!x.ok) { errori++; r.mail_selezione_err = x.error || 'Errore'; }
-    });
+
+    // 1. pagato + selezionato (la data del primo pagamento resta)
+    var ora = new Date().toISOString();
+    for (var i = 0; i < nuovi.length; i++) {
+      var r = nuovi[i];
+      var res = await sb.from('iscrizioni').update({ pagamento: 'Pagato', pagato_at: ora, stato: 'Selezionato' }).eq('id', r.id);
+      if (res.error) { toast('Non salvato: ' + res.error.message, true); render(true); return; }
+      r.pagamento = 'Pagato'; r.pagato_at = ora; r.stato = 'Selezionato';
+    }
+    render(true);
+
+    // 2. mail di conferma, ognuna con il modello del suo evento
+    var inviate = 0, errori = 0, ultimoErr = '';
+    var perEv = {};
+    lista.forEach(function (r) { (perEv[r.evento] = perEv[r.evento] || []).push(r); });
+    for (var ev in perEv) {
+      var t = await getTpl(ev);
+      try {
+        var data = await callMail({ items: perEv[ev].map(function (r) { var m = buildMail(r, t); return { id: r.id, subject: m.subject, html: m.html, text: m.text }; }) });
+        (data.results || []).forEach(function (x) {
+          var r = all.find(function (y) { return y.id === x.id; });
+          if (!r) return;
+          if (x.ok) { r.mail_selezione = x.at || new Date().toISOString(); r.mail_selezione_err = null; inviate++; }
+          else { r.mail_selezione_err = x.error || 'Errore'; errori++; ultimoErr = x.error || ultimoErr; }
+        });
+      } catch (err) { errori += perEv[ev].length; ultimoErr = err.message; }
+    }
     picked.clear();
     render(true);
-    toast(errori ? errori + ' non riuscite: apri la scheda per vedere l\'errore' : (lista.length === 1 ? 'Pagato ✓ · conferma inviata' : lista.length + ' pagati ✓ · conferme inviate'), !!errori);
+    if (!errori) toast(lista.length === 1 ? 'Pagato ✓ · conferma inviata' : lista.length + ' pagati ✓ · ' + inviate + ' conferme inviate');
+    else toast('Pagato ✓ ma ' + errori + ' mail non partite: ' + ultimoErr, true);
   }
 
   async function annullaPagato(id) {
@@ -1326,6 +1345,17 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
      che per ogni iscritto diventano i suoi dati.
      ========================================================= */
   var EVC = (window.PT_CONFIG && window.PT_CONFIG.EVENTO) || {};
+  var EVB = (window.PT_CONFIG && window.PT_CONFIG.EVENTO_BENEFICENZA) || {};
+  // dati (luogo, orari…) dell'evento di un'iscrizione
+  function evCfg(ev) {
+    var nome = String(ev || '').split(' — ')[0];
+    return EVB.nome && nome === EVB.nome ? EVB : EVC;
+  }
+  // evento a pagamento (bonifico)? = tutte le sue iscrizioni hanno un pagamento
+  function isPayEv(ev) {
+    var l = all.filter(function (r) { return r.evento === ev; });
+    return l.length > 0 && l.every(function (r) { return r.pagamento; });
+  }
   var LOGO_URL = 'https://alessandroradulescu03-pixel.github.io/PadaniaTuning/assets/img/logo.jpg';
   var SITO_URL = 'https://alessandroradulescu03-pixel.github.io/PadaniaTuning/';
   var INSTAGRAM_URL = 'https://www.instagram.com/padaniatuning/';
@@ -1333,7 +1363,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
   var PH = [
     ['nome', 'Nome'], ['cognome', 'Cognome'], ['auto', 'Auto + targa'], ['targhe', 'Targhe'], ['n_auto', 'N° auto'],
     ['instagram', 'Instagram'], ['club', 'Club'], ['evento', 'Evento'], ['data', 'Data'], ['luogo', 'Luogo'],
-    ['indirizzo', 'Indirizzo'], ['orario', 'Orario'], ['codice', 'Codice ingresso']
+    ['indirizzo', 'Indirizzo'], ['orario', 'Orario'], ['codice', 'Codice ingresso'],
+    ['importo', 'Importo pagato'], ['causale', 'Causale']
   ];
   var QR_API = 'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=';
   // codici d'ingresso: uno per auto (PT-K7F3QX-1, PT-K7F3QX-2…)
@@ -1354,7 +1385,25 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
     box_auto: false,   // auto e targhe sono già sotto ai QR
     natale: /dicembre/i.test(EVC.data || '')
   };
-  var tpl = null, mvPick = new Set(), mvCur = null, mvField = 'm-testo', mvSending = false;
+  // testo predefinito per gli eventi a pagamento: parte quando premi "Bonifico ricevuto"
+  var MAIL_DEF_PAGA = {
+    oggetto: '✅ Iscrizione confermata — {evento} · {data}',
+    titolo: 'Ciao {nome},\nsei dentro!',
+    testo: 'Abbiamo ricevuto il tuo bonifico di **{importo}**: la tua iscrizione a **{evento}** con {auto} è confermata! 🎉\n\n' +
+           'Ti aspettiamo **{data}** in {indirizzo}, {orario}.\n\n' +
+           'All\'ingresso mostra il QR qui sotto allo staff: ti controlliamo in lista e ti indichiamo dove posizionare l\'auto.\n\n' +
+           '💛 Tutto il ricavato va in beneficenza. Grazie di cuore per il tuo contributo, ci vediamo al raduno! 🏁',
+    box_qr: true,
+    box_evento: true,
+    box_auto: false,
+    natale: false
+  };
+  function mailDef(ev) {
+    var d = Object.assign({}, isPayEv(ev) ? MAIL_DEF_PAGA : MAIL_DEF);
+    if (!isPayEv(ev)) d.natale = /dicembre/i.test(evParts({ evento: ev }).data || '');
+    return d;
+  }
+  var tpl = null, tplCache = {}, mvEv = '', mvPick = new Set(), mvCur = null, mvField = 'm-testo', mvSending = false;
   var tSave = null, tPrev = null;
 
   function joinIt(a) {
@@ -1363,10 +1412,11 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
   }
   function evParts(r) {
     var p = String(r.evento || '').split(' — ');
-    return { nome: p[0] || EVC.nome || '', data: p[1] || EVC.data || '' };
+    var c = evCfg(r.evento);
+    return { nome: p[0] || c.nome || '', data: p[1] || c.data || '' };
   }
   function vals(r) {
-    var v = cars(r), e = evParts(r);
+    var v = cars(r), e = evParts(r), c = evCfg(r.evento);
     return {
       nome: r.nome || '', cognome: r.cognome || '',
       auto: joinIt(v.map(function (x) { return [x.marca, x.modello].filter(Boolean).join(' ') + (x.targa ? ' (' + String(x.targa).toUpperCase() + ')' : ''); })),
@@ -1375,8 +1425,9 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
       instagram: r.instagram ? '@' + r.instagram : '',
       club: r.club || '',
       evento: e.nome, data: e.data,
-      luogo: EVC.luogo || '', indirizzo: EVC.indirizzo || '', orario: EVC.orarioRaduno || '',
-      codice: r.codice || ''
+      luogo: c.luogo || '', indirizzo: c.indirizzo || '', orario: c.orarioRaduno || '',
+      codice: r.codice || '',
+      importo: r.importo != null ? euro(r.importo) : '', causale: r.causale || ''
     };
   }
   function fill(s, v, html) {
@@ -1485,17 +1536,28 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
   }
 
   /* ---------- modello salvato su Supabase (tabella config), uguale su tutti i dispositivi ---------- */
-  async function loadTpl() {
-    if (tpl) return;
-    tpl = Object.assign({}, MAIL_DEF);
-    var res = await sb.from('config').select('value').eq('key', 'mail_selezione').maybeSingle();
-    if (res.data && res.data.value) Object.assign(tpl, res.data.value);
+  // Ogni evento ha il suo modello: config 'mail_ev:<evento>'.
+  // Gli eventi senza modello proprio partono dal vecchio modello comune ('mail_selezione')
+  // se sono eventi normali, o dal testo "iscrizione confermata" se sono a pagamento.
+  function tplKey(ev) { return 'mail_ev:' + ev; }
+  async function getTpl(ev) {
+    if (tplCache[ev]) return tplCache[ev];
+    var t = mailDef(ev);
+    var res = await sb.from('config').select('value').eq('key', tplKey(ev)).maybeSingle();
+    if (res.data && res.data.value) Object.assign(t, res.data.value);
+    else if (!isPayEv(ev)) {
+      var old = await sb.from('config').select('value').eq('key', 'mail_selezione').maybeSingle();
+      if (old.data && old.data.value) Object.assign(t, old.data.value);
+    }
+    return (tplCache[ev] = t);
   }
+  async function loadTpl() { tpl = await getTpl(mvEv); }
   function saveTpl() {
     $('mv-saved').textContent = 'Modifiche…';
     clearTimeout(tSave);
+    var ev = mvEv, t = tpl;
     tSave = setTimeout(async function () {
-      var res = await sb.from('config').upsert({ key: 'mail_selezione', value: tpl, updated_at: new Date().toISOString() });
+      var res = await sb.from('config').upsert({ key: tplKey(ev), value: t, updated_at: new Date().toISOString() });
       $('mv-saved').textContent = res.error ? '⚠️ Testo non salvato' : 'Testo salvato ✓';
     }, 900);
   }
@@ -1538,23 +1600,32 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
   }
   $('m-reset').addEventListener('click', async function () {
     if (!(await ask('Ripristinare il testo?', 'Oggetto, titolo e testo tornano quelli predefiniti.', 'Ripristina', true))) return;
-    tpl = Object.assign({}, MAIL_DEF);
+    tpl = tplCache[mvEv] = mailDef(mvEv);
     fillEditor(); saveTpl(); mvPreview();
   });
 
   /* ---------- apertura / destinatari / anteprima ---------- */
   function mvList() {
-    return all.filter(function (r) { return r.stato === 'Selezionato' && (!evento || r.evento === evento); })
+    return all.filter(function (r) { return r.stato === 'Selezionato' && r.evento === mvEv; })
       .sort(function (a, b) { return fullName(a).localeCompare(fullName(b), 'it'); });
   }
+  // evento della mail: quello scelto in alto, oppure quello degli iscritti scelti
+  function scegliEv(ids) {
+    if (evento) return evento;
+    var r = ids && all.find(function (x) { return x.id === ids[0]; });
+    return r ? r.evento : ((all[0] || {}).evento || '');
+  }
   async function openMail(ids) {
+    mvEv = scegliEv(ids);
+    if (ids) ids = ids.filter(function (id) { var r = all.find(function (x) { return x.id === id; }); return r && r.evento === mvEv; });
     await loadTpl();
     fillEditor();
     var list = mvList();
     mvPick = new Set(ids ? ids : list.filter(function (r) { return !r.mail_selezione && r.email; }).map(function (r) { return r.id; }));
     mvCur = (ids && ids[0]) || (list.find(function (r) { return mvPick.has(r.id); }) || list[0] || {}).id || null;
     try { $('test-to').value = localStorage.getItem('pt_admin_test') || ''; } catch (e) {}
-    $('mv-ev').textContent = evento || 'Tutti gli eventi';
+    $('mv-ev').textContent = mvEv + (isPayEv(mvEv) ? ' · conferma dopo il bonifico' : '');
+    document.querySelector('.mv-title b').textContent = isPayEv(mvEv) ? 'Mail di conferma' : 'Mail di selezione';
     $('mv-saved').textContent = '';
     $('mv').hidden = false;
     document.body.style.overflow = 'hidden';
@@ -1583,7 +1654,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 120px; }
       return '<div class="rc' + (r.id === mvCur ? ' cur' : '') + (r.email ? '' : ' off') + '" data-id="' + r.id + '">' +
         '<input type="checkbox" class="ck"' + (mvPick.has(r.id) ? ' checked' : '') + (r.email ? '' : ' disabled') + '>' +
         '<span style="min-width:0"><b>' + esc(fullName(r)) + '</b><small>' + esc(r.email || 'manca la mail') + '</small></span>' + st + '</div>';
-    }).join('') : '<div class="pv-empty">Nessun iscritto selezionato in questo evento.</div>';
+    }).join('') : '<div class="pv-empty">' + (isPayEv(mvEv) ? 'Nessun iscritto ha ancora pagato.<br>Puoi comunque scrivere il testo: parte da solo quando premi “Bonifico ricevuto”.' : 'Nessun iscritto selezionato in questo evento.') + '</div>';
 
     var n = mvPick.size;
     $('mv-send').disabled = !n || mvSending;
